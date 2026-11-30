@@ -207,7 +207,7 @@ class _FakeProjectRepo implements ProjectRepository {
 
 void main() {
   test('IssueModel parses label, reporter, watcherCount, isWatching from JSON', () {
-    final model = IssueModel.fromJson({
+    final model = IssueModel.fromJson(const {
       'id': 'iss-1',
       'project_id': 'proj-1',
       'issue_number': 108,
@@ -253,8 +253,8 @@ void main() {
           reporterId: 'u-rep',
         ),
       ]
-      ..projectEpics = [
-        const IssueModel(
+      ..projectEpics = const [
+        IssueModel(
           id: 'epic-1',
           projectId: 'proj-1',
           issueNumber: 1,

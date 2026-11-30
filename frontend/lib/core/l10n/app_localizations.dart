@@ -521,7 +521,7 @@ class AppLocalizations {
   String get targetIssueLabel => tr('Target issue', 'Issue liên kết');
   String get linkTitleOptional => tr('Title (optional)', 'Tiêu đề (tùy chọn)');
   String get propertiesEyebrow => tr('PROPERTIES', 'THUỘC TÍNH');
-  String get statusLabel => tr('Status', 'Trạng thái');
+  String get statusFieldLabel => tr('Status', 'Trạng thái');
   String get assigneeLabel => tr('Assignee', 'Người thực hiện');
   String get priorityLabelField => tr('Priority', 'Độ ưu tiên');
   String get epicLabel => tr('Epic', 'Epic');
