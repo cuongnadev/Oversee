@@ -452,6 +452,7 @@ def create_issue(
         type=data.type,
         status=data.status,
         priority=data.priority,
+        label=data.label,
         reporter_id=actor.id,
         assignee_id=data.assignee_id,
         parent_id=data.parent_id,
@@ -479,13 +480,14 @@ def create_issue(
 
 
 def get_issue_by_id(db: Session, issue_id: uuid.UUID) -> Issue:
-    """Retrieve an active issue by its ID with parent, sub-issues, and assignee preloaded."""
+    """Retrieve an active issue by its ID with parent, sub-issues, assignee, and reporter preloaded."""
     issue = db.scalar(
         select(Issue)
         .options(
             selectinload(Issue.parent),
             selectinload(Issue.sub_issues),
             selectinload(Issue.assignee),
+            selectinload(Issue.reporter),
         )
         .where(
             Issue.id == issue_id,
@@ -779,6 +781,7 @@ def list_project_issues(
                 selectinload(Issue.parent),
                 selectinload(Issue.sub_issues),
                 selectinload(Issue.assignee),
+                selectinload(Issue.reporter),
             )
             .where(*conditions)
             .order_by(*sort_clauses)
@@ -828,6 +831,7 @@ def update_issue(
     old_title = issue.title
     old_description = issue.description
     old_sprint = issue.sprint_id
+    old_label = issue.label
 
     update_dict = data.model_dump(exclude_unset=True)
 
@@ -854,6 +858,9 @@ def update_issue(
 
     if "priority" in update_dict:
         issue.priority = data.priority
+
+    if "label" in update_dict:
+        issue.label = data.label
 
     if "type" in update_dict and data.type is not None:
         if data.type == IssueType.SUBTASK:
@@ -1060,6 +1067,16 @@ def update_issue(
             action="sprint_changed",
             old_value=old_sprint,
             new_value=issue.sprint_id,
+            db=db,
+        )
+
+    if old_label != issue.label:
+        log_activity(
+            issue_id=issue.id,
+            actor_id=actor.id,
+            action="label_changed",
+            old_value=old_label,
+            new_value=issue.label,
             db=db,
         )
 
@@ -1418,6 +1435,7 @@ def get_backlog_overview(
                 selectinload(Issue.parent),
                 selectinload(Issue.sub_issues),
                 selectinload(Issue.assignee),
+                selectinload(Issue.reporter),
             )
             .where(*conditions)
             .order_by(Issue.backlog_rank.asc(), Issue.issue_number.asc())

@@ -1,11 +1,33 @@
 import uuid
 from datetime import datetime
 from typing import Self
+from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.models.enums import IssuePriority, IssueStatus, IssueType, SprintStatus
+from app.models.enums import (
+    IssueLinkType,
+    IssuePriority,
+    IssueStatus,
+    IssueType,
+    SprintStatus,
+)
 from app.schemas.user import UserResponse
+
+
+def _validate_http_url(value: str) -> str:
+    cleaned = value.strip()
+    parsed = urlparse(cleaned)
+    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+        raise ValueError("URL must be a valid http:// or https:// address.")
+    return cleaned
+
+
+def _clean_optional_label(value: str | None) -> str | None:
+    if value is None:
+        return None
+    cleaned = value.strip()
+    return cleaned if cleaned else None
 
 
 class IssueBase(BaseModel):
@@ -16,10 +38,16 @@ class IssueBase(BaseModel):
     type: IssueType = IssueType.TASK
     status: IssueStatus = IssueStatus.BACKLOG
     priority: IssuePriority = IssuePriority.MEDIUM
+    label: str | None = Field(default=None, max_length=50)
     estimate: float | None = Field(default=None, ge=0)
     backlog_rank: float = 0.0
     start_date: datetime | None = None
     end_date: datetime | None = None
+
+    @field_validator("label")
+    @classmethod
+    def clean_label(cls, value: str | None) -> str | None:
+        return _clean_optional_label(value)
 
     @field_validator("title")
     @classmethod
@@ -62,6 +90,7 @@ class IssueUpdate(BaseModel):
     type: IssueType | None = None
     status: IssueStatus | None = None
     priority: IssuePriority | None = None
+    label: str | None = Field(default=None, max_length=50)
     estimate: float | None = Field(default=None, ge=0)
     assignee_id: uuid.UUID | None = None
     parent_id: uuid.UUID | None = None
@@ -80,6 +109,11 @@ class IssueUpdate(BaseModel):
         if not cleaned:
             raise ValueError("Issue title cannot be blank or contain only whitespace.")
         return cleaned
+
+    @field_validator("label")
+    @classmethod
+    def clean_update_label(cls, value: str | None) -> str | None:
+        return _clean_optional_label(value)
 
     @model_validator(mode="after")
     def validate_update_dates(self) -> Self:
@@ -228,8 +262,141 @@ class IssueResponse(IssueBase):
     updated_at: datetime
     deleted_at: datetime | None = None
     assignee: UserResponse | None = None
+    reporter: UserResponse | None = None
     parent: IssueHierarchySummary | None = None
     sub_issues: list[IssueHierarchySummary] = Field(default_factory=list)
+    watcher_count: int = 0
+    is_watching: bool = False
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class IssueCommentCreate(BaseModel):
+    """Schema for creating a comment on an issue."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    body: str = Field(min_length=1, max_length=10000)
+
+    @field_validator("body")
+    @classmethod
+    def clean_body(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Comment body cannot be blank.")
+        return cleaned
+
+
+class IssueCommentResponse(BaseModel):
+    """Schema representing an issue comment."""
+
+    id: uuid.UUID
+    issue_id: uuid.UUID
+    author_id: uuid.UUID
+    body: str
+    created_at: datetime
+    updated_at: datetime
+    author: UserResponse | None = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class IssueWatchResponse(BaseModel):
+    """Schema returned after watching or unwatching an issue."""
+
+    issue_id: uuid.UUID
+    is_watching: bool
+    watcher_count: int
+
+
+class IssueLinkCreate(BaseModel):
+    """Schema for linking an internal issue or an external URL to an issue."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    link_type: IssueLinkType = IssueLinkType.RELATES_TO
+    target_issue_id: uuid.UUID | None = None
+    url: str | None = Field(default=None, max_length=2048)
+    title: str | None = Field(default=None, max_length=255)
+
+    @field_validator("title")
+    @classmethod
+    def clean_title(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        return cleaned if cleaned else None
+
+    @model_validator(mode="after")
+    def validate_link_payload(self) -> Self:
+        if self.link_type == IssueLinkType.EXTERNAL:
+            if not self.url:
+                raise ValueError("Field 'url' is required for external links.")
+            if self.target_issue_id is not None:
+                raise ValueError("External links cannot specify 'target_issue_id'.")
+            self.url = _validate_http_url(self.url)
+        else:
+            if self.target_issue_id is None:
+                raise ValueError(
+                    "Field 'target_issue_id' is required for internal issue links."
+                )
+            if self.url is not None:
+                raise ValueError("Internal issue links cannot specify 'url'.")
+        return self
+
+
+class IssueLinkResponse(BaseModel):
+    """Schema representing an issue link."""
+
+    id: uuid.UUID
+    issue_id: uuid.UUID
+    target_issue_id: uuid.UUID | None = None
+    link_type: IssueLinkType
+    url: str | None = None
+    title: str | None = None
+    created_by: uuid.UUID
+    created_at: datetime
+    target_issue: IssueHierarchySummary | None = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class IssueAttachmentCreate(BaseModel):
+    """Schema for attaching a URL/file metadata reference to an issue."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    file_name: str = Field(min_length=1, max_length=255)
+    file_url: str = Field(min_length=1, max_length=2048)
+    mime_type: str | None = Field(default=None, max_length=120)
+    file_size: int | None = Field(default=None, ge=0)
+
+    @field_validator("file_name")
+    @classmethod
+    def clean_file_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Attachment file_name cannot be blank.")
+        return cleaned
+
+    @field_validator("file_url")
+    @classmethod
+    def validate_file_url(cls, value: str) -> str:
+        return _validate_http_url(value)
+
+
+class IssueAttachmentResponse(BaseModel):
+    """Schema representing an issue attachment."""
+
+    id: uuid.UUID
+    issue_id: uuid.UUID
+    uploaded_by: uuid.UUID
+    file_name: str
+    file_url: str
+    mime_type: str | None = None
+    file_size: int | None = None
+    created_at: datetime
+    uploader: UserResponse | None = None
 
     model_config = ConfigDict(from_attributes=True)
 

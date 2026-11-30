@@ -213,6 +213,20 @@ class Issue(BaseEntity):
         """Returns True if the issue is in the product backlog (unassigned to any sprint)."""
         return self.sprint_id is None
 
+    @property
+    def watcher_count(self) -> int:
+        """Returns the number of watchers without triggering lazy-loading on bulk lists."""
+        if hasattr(self, "_watcher_count"):
+            return int(self._watcher_count)
+        if "watchers" in self.__dict__:
+            return len(self.watchers)
+        return 0
+
+    @property
+    def is_watching(self) -> bool:
+        """Returns whether the requesting user watches this issue (populated per-request)."""
+        return bool(getattr(self, "_is_watching", False))
+
     def __repr__(self) -> str:
         return (
             f"<Issue(id={self.id}, number={self.issue_number}, "
