@@ -5,6 +5,7 @@ import 'package:frontend/core/network/api_client.dart';
 import 'package:frontend/features/issue/domain/backlog_grouped_model.dart';
 import 'package:frontend/features/issue/domain/issue_activity_model.dart';
 import 'package:frontend/features/issue/domain/issue_model.dart';
+import 'package:frontend/features/issue/domain/issue_sidesheet_models.dart';
 
 final Provider<IssueRepository> issueRepositoryProvider = Provider<IssueRepository>((ref) {
   final client = ref.watch(apiClientProvider);
@@ -172,6 +173,10 @@ class IssueRepository {
     IssueType? type,
     IssueStatus? status,
     IssuePriority? priority,
+    String? label,
+    bool clearLabel = false,
+    String? parentId,
+    bool clearParent = false,
     double? estimate,
     String? assigneeId,
     String? sprintId,
@@ -187,6 +192,14 @@ class IssueRepository {
       if (type != null) 'type': type.value,
       if (status != null) 'status': status.value,
       if (priority != null) 'priority': priority.value,
+      if (clearLabel)
+        'label': null
+      else if (label != null)
+        'label': label.trim(),
+      if (clearParent)
+        'parent_id': null
+      else if (parentId != null)
+        'parent_id': parentId,
       if (estimate != null) 'estimate': estimate,
       if (assigneeId != null) 'assignee_id': assigneeId,
       if (clearSprint)
@@ -293,5 +306,127 @@ class IssueRepository {
   /// Soft deletes an issue (`DELETE /api/v1/issues/{issue_id}`).
   Future<void> deleteIssue(String issueId) async {
     await _client.delete<void>('${ApiConstants.issues}/$issueId');
+  }
+
+  // ── SideSheet Collaboration APIs ────────────────────────────────────────────
+
+  /// Lists comments for an issue (`GET /api/v1/issues/{issue_id}/comments`).
+  Future<List<IssueCommentModel>> listIssueComments(String issueId) async {
+    final response = await _client.get<List<dynamic>>(
+      '${ApiConstants.issues}/$issueId/comments',
+    );
+    return (response.data ?? [])
+        .map((item) => IssueCommentModel.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// Creates a comment on an issue (`POST /api/v1/issues/{issue_id}/comments`).
+  Future<IssueCommentModel> createIssueComment(String issueId, String body) async {
+    final response = await _client.post<Map<String, dynamic>>(
+      '${ApiConstants.issues}/$issueId/comments',
+      data: {'body': body.trim()},
+    );
+    return IssueCommentModel.fromJson(response.data!);
+  }
+
+  /// Soft-deletes a comment (`DELETE /api/v1/issues/{issue_id}/comments/{comment_id}`).
+  Future<void> deleteIssueComment(String issueId, String commentId) async {
+    await _client.delete<void>('${ApiConstants.issues}/$issueId/comments/$commentId');
+  }
+
+  /// Subscribes current user to watch an issue (`POST /api/v1/issues/{issue_id}/watch`).
+  Future<({bool isWatching, int watcherCount})> watchIssue(String issueId) async {
+    final response = await _client.post<Map<String, dynamic>>(
+      '${ApiConstants.issues}/$issueId/watch',
+    );
+    final data = response.data ?? const <String, dynamic>{};
+    return (
+      isWatching: (data['is_watching'] as bool?) ?? true,
+      watcherCount: (data['watcher_count'] as int?) ?? 1,
+    );
+  }
+
+  /// Unsubscribes current user from watching an issue (`DELETE /api/v1/issues/{issue_id}/watch`).
+  Future<({bool isWatching, int watcherCount})> unwatchIssue(String issueId) async {
+    final response = await _client.delete<Map<String, dynamic>>(
+      '${ApiConstants.issues}/$issueId/watch',
+    );
+    final data = response.data ?? const <String, dynamic>{};
+    return (
+      isWatching: (data['is_watching'] as bool?) ?? false,
+      watcherCount: (data['watcher_count'] as int?) ?? 0,
+    );
+  }
+
+  /// Lists internal and external links (`GET /api/v1/issues/{issue_id}/links`).
+  Future<List<IssueLinkModel>> listIssueLinks(String issueId) async {
+    final response = await _client.get<List<dynamic>>(
+      '${ApiConstants.issues}/$issueId/links',
+    );
+    return (response.data ?? [])
+        .map((item) => IssueLinkModel.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// Creates an issue link (`POST /api/v1/issues/{issue_id}/links`).
+  Future<IssueLinkModel> createIssueLink(
+    String issueId, {
+    required IssueLinkType linkType,
+    String? targetIssueId,
+    String? url,
+    String? title,
+  }) async {
+    final payload = <String, dynamic>{
+      'link_type': linkType.value,
+      if (targetIssueId != null && targetIssueId.isNotEmpty) 'target_issue_id': targetIssueId,
+      if (url != null && url.trim().isNotEmpty) 'url': url.trim(),
+      if (title != null && title.trim().isNotEmpty) 'title': title.trim(),
+    };
+    final response = await _client.post<Map<String, dynamic>>(
+      '${ApiConstants.issues}/$issueId/links',
+      data: payload,
+    );
+    return IssueLinkModel.fromJson(response.data!);
+  }
+
+  /// Deletes an issue link (`DELETE /api/v1/issues/{issue_id}/links/{link_id}`).
+  Future<void> deleteIssueLink(String issueId, String linkId) async {
+    await _client.delete<void>('${ApiConstants.issues}/$issueId/links/$linkId');
+  }
+
+  /// Lists issue attachments (`GET /api/v1/issues/{issue_id}/attachments`).
+  Future<List<IssueAttachmentModel>> listIssueAttachments(String issueId) async {
+    final response = await _client.get<List<dynamic>>(
+      '${ApiConstants.issues}/$issueId/attachments',
+    );
+    return (response.data ?? [])
+        .map((item) => IssueAttachmentModel.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// Creates an issue attachment (`POST /api/v1/issues/{issue_id}/attachments`).
+  Future<IssueAttachmentModel> createIssueAttachment(
+    String issueId, {
+    required String fileName,
+    required String fileUrl,
+    String? mimeType,
+    int? fileSize,
+  }) async {
+    final payload = <String, dynamic>{
+      'file_name': fileName.trim(),
+      'file_url': fileUrl.trim(),
+      if (mimeType != null && mimeType.trim().isNotEmpty) 'mime_type': mimeType.trim(),
+      if (fileSize != null) 'file_size': fileSize,
+    };
+    final response = await _client.post<Map<String, dynamic>>(
+      '${ApiConstants.issues}/$issueId/attachments',
+      data: payload,
+    );
+    return IssueAttachmentModel.fromJson(response.data!);
+  }
+
+  /// Deletes an issue attachment (`DELETE /api/v1/issues/{issue_id}/attachments/{attachment_id}`).
+  Future<void> deleteIssueAttachment(String issueId, String attachmentId) async {
+    await _client.delete<void>('${ApiConstants.issues}/$issueId/attachments/$attachmentId');
   }
 }

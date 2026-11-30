@@ -473,6 +473,87 @@ class AppLocalizations {
         return tr('Closed', 'Đã đóng');
     }
   }
+
+  // ── Issue SideSheet ─────────────────────────────────────────────────────────
+  String get issueDescription => tr('Description', 'Mô tả');
+  String get autoSaved => tr('Auto-saved', 'Lưu tự động');
+  String get savingEllipsis => tr('Saving...', 'Đang lưu...');
+  String get editLabel => tr('Edit', 'Chỉnh sửa');
+  String get previewLabel => tr('Preview', 'Xem trước');
+  String get descriptionPlaceholder => tr(
+        'Add a description... (Markdown supported)',
+        'Thêm mô tả... (Hỗ trợ Markdown)',
+      );
+  String get noDescriptionYet => tr(
+        'No description provided. Click Edit to add details.',
+        'Chưa có mô tả. Nhấn Chỉnh sửa để thêm nội dung.',
+      );
+  String get subtasksLabel => tr('Subtasks', 'Subtasks');
+  String get addSubtaskPlaceholder => tr('Add subtask...', 'Thêm subtask…');
+  String get addButton => tr('Add', 'Thêm');
+  String get attachmentsLabel => tr('Attachments', 'Tệp đính kèm');
+  String get attachButton => tr('Attach', 'Đính kèm');
+  String get addAttachmentTitle => tr('Add Attachment', 'Thêm tệp đính kèm');
+  String get fileNameLabel => tr('File name', 'Tên tệp');
+  String get fileUrlLabel => tr('URL (https://...)', 'Đường dẫn (https://...)');
+  String get commentsTab => tr('Comments', 'Bình luận');
+  String get activityTab => tr('Activity', 'Hoạt động');
+  String get linksTab => tr('Links', 'Liên kết');
+  String get noCommentsYet => tr(
+        'Start the first discussion.',
+        'Bắt đầu cuộc thảo luận đầu tiên.',
+      );
+  String get commentPlaceholder => tr(
+        'Write a comment… Enter to send, Shift+Enter for new line',
+        'Viết bình luận… Enter để gửi, Shift+Enter xuống dòng',
+      );
+  String get sendComment => tr('Send comment', 'Gửi bình luận');
+  String get noActivityYet => tr(
+        'No activity history yet.',
+        'Chưa có lịch sử hoạt động.',
+      );
+  String get noLinksYet => tr(
+        'No linked issues or external links yet.',
+        'Chưa có liên kết nào.',
+      );
+  String get addLinkButton => tr('Add link', 'Thêm liên kết');
+  String get linkTypeLabel => tr('Link type', 'Loại liên kết');
+  String get targetIssueLabel => tr('Target issue', 'Issue liên kết');
+  String get linkTitleOptional => tr('Title (optional)', 'Tiêu đề (tùy chọn)');
+  String get propertiesEyebrow => tr('PROPERTIES', 'THUỘC TÍNH');
+  String get statusLabel => tr('Status', 'Trạng thái');
+  String get assigneeLabel => tr('Assignee', 'Người thực hiện');
+  String get priorityLabelField => tr('Priority', 'Độ ưu tiên');
+  String get epicLabel => tr('Epic', 'Epic');
+  String get noEpic => tr('No Epic', 'Không có Epic');
+  String get sprintLabel => tr('Sprint', 'Sprint');
+  String get productBacklog => tr('Product Backlog', 'Product Backlog');
+  String get pointsLabel => tr('Points', 'Points');
+  String get labelField => tr('Label', 'Nhãn');
+  String get noLabel => tr('None', 'Không có');
+  String get startDateLabel => tr('Start date', 'Ngày bắt đầu');
+  String get dueDateLabel => tr('Due date', 'Due date');
+  String get selectDatePlaceholder => tr('Select date', 'Chọn ngày');
+  String get reporterLabel => tr('Reporter', 'Reporter');
+  String get watchIssue => tr('Watch Issue', 'Theo dõi Issue');
+  String get watchingIssue => tr('Watching', 'Đang theo dõi');
+  String get sideSheetFooterNote => tr(
+        'Workspace synced · auto-saved',
+        'Đồng bộ dữ liệu · tự động lưu',
+      );
+  String get copyLinkTooltip => tr('Copy issue link', 'Sao chép liên kết');
+  String get linkCopied => tr('Issue link copied', 'Đã sao chép liên kết');
+  String get expandPanelTooltip => tr('Expand panel', 'Mở rộng bảng');
+  String get collapsePanelTooltip => tr('Restore panel width', 'Thu gọn bảng');
+  String get previousIssueTooltip => tr('Previous issue', 'Issue trước');
+  String get nextIssueTooltip => tr('Next issue', 'Issue tiếp theo');
+  String get moreActionsTooltip => tr('More actions', 'Thêm thao tác');
+  String get deleteIssueAction => tr('Delete issue', 'Xóa Issue');
+  String get deleteIssueConfirm => tr(
+        'Are you sure you want to archive this issue? Sub-tasks will also be archived.',
+        'Bạn có chắc muốn xóa Issue này không? Các subtask cũng sẽ bị lưu trữ.',
+      );
+  String get unassignedLabel => tr('Unassigned', 'Chưa phân công');
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
