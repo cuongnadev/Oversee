@@ -10,6 +10,7 @@ from app.models.base import (
 )
 from app.models.document import Document
 from app.models.enums import (
+    IssueLinkType,
     IssuePriority,
     IssueStatus,
     IssueType,
@@ -18,6 +19,12 @@ from app.models.enums import (
     SprintStatus,
 )
 from app.models.issue import Issue
+from app.models.issue_extras import (
+    IssueAttachment,
+    IssueComment,
+    IssueLink,
+    IssueWatcher,
+)
 from app.models.membership import ProjectMember, WorkspaceMember
 from app.models.project import Project
 from app.models.sprint import Sprint
@@ -32,9 +39,14 @@ __all__ = [
     "BaseEntity",
     "Document",
     "Issue",
+    "IssueAttachment",
+    "IssueComment",
+    "IssueLink",
+    "IssueLinkType",
     "IssuePriority",
     "IssueStatus",
     "IssueType",
+    "IssueWatcher",
     "Permission",
     "Project",
     "ProjectMember",

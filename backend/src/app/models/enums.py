@@ -84,3 +84,13 @@ class SprintStatus(str, enum.Enum):
     ACTIVE = "active"
     COMPLETED = "completed"
     CLOSED = "closed"
+
+
+class IssueLinkType(str, enum.Enum):
+    """Relation types for Issue links (internal issue-to-issue or external URL)."""
+
+    RELATES_TO = "relates_to"
+    BLOCKS = "blocks"
+    BLOCKED_BY = "blocked_by"
+    DUPLICATES = "duplicates"
+    EXTERNAL = "external"

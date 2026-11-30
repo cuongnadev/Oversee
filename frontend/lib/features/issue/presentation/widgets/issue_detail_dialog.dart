@@ -5,28 +5,35 @@ import 'package:frontend/features/issue/domain/issue_model.dart';
 import 'package:frontend/features/issue/presentation/widgets/issue_detail_panel.dart';
 import 'package:frontend/shared/widgets/app_dialog.dart';
 
-/// Modal / Side drawer for viewing and editing issue details.
-/// Wraps [IssueDetailPanel] for responsive desktop drawer / mobile bottom sheet.
+/// Modal / Side drawer wrapper for viewing and editing issue details.
+/// Wraps [IssueDetailPanel] for responsive ~970px desktop drawer / mobile bottom sheet.
 class IssueDetailDialog extends StatelessWidget {
   final String projectId;
   final String projectKey;
   final IssueModel issue;
+  final List<IssueModel>? siblingIssues;
   final VoidCallback? onIssueUpdated;
+  final bool isExpanded;
+  final VoidCallback? onToggleExpand;
 
   const IssueDetailDialog({
     super.key,
     required this.projectId,
     required this.projectKey,
     required this.issue,
+    this.siblingIssues,
     this.onIssueUpdated,
+    this.isExpanded = false,
+    this.onToggleExpand,
   });
 
-  /// Opens the responsive detail panel (drawer on desktop, bottom sheet on mobile).
+  /// Opens the responsive detail SideSheet wrapped in [IssueDetailDialog].
   static Future<void> show(
     BuildContext context, {
     required String projectId,
     required String projectKey,
     required IssueModel issue,
+    List<IssueModel>? siblingIssues,
     VoidCallback? onIssueUpdated,
   }) {
     final isMobile = ResponsiveBreakpoints.isMobile(context);
@@ -43,52 +50,66 @@ class IssueDetailDialog extends StatelessWidget {
           borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
         ),
         builder: (ctx) => SizedBox(
-          height: MediaQuery.of(ctx).size.height * 0.9,
+          height: MediaQuery.sizeOf(ctx).height * 0.92,
           child: IssueDetailDialog(
             projectId: projectId,
             projectKey: projectKey,
             issue: issue,
+            siblingIssues: siblingIssues,
             onIssueUpdated: onIssueUpdated,
           ),
         ),
       );
-    } else {
-      return showGeneralDialog<void>(
-        context: context,
-        barrierDismissible: true,
-        barrierLabel: 'Issue Details',
-        barrierColor: Colors.black.withValues(alpha: isDark ? 0.55 : 0.35),
-        transitionDuration: kAppPopupAnimationDuration,
-        pageBuilder: (ctx, anim1, anim2) {
-          return Align(
-            alignment: Alignment.centerRight,
-            child: Material(
-              color: Colors.transparent,
-              child: SizedBox(
-                width: 580,
-                height: double.infinity,
-                child: IssueDetailDialog(
-                  projectId: projectId,
-                  projectKey: projectKey,
-                  issue: issue,
-                  onIssueUpdated: onIssueUpdated,
+    }
+
+    return showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Issue Details',
+      barrierColor: Colors.black.withValues(alpha: isDark ? 0.55 : 0.35),
+      transitionDuration: kAppPopupAnimationDuration,
+      pageBuilder: (ctx, anim1, anim2) {
+        var isExpanded = false;
+        return StatefulBuilder(
+          builder: (sheetCtx, setSheetState) {
+            final screenWidth = MediaQuery.sizeOf(sheetCtx).width;
+            final targetWidth =
+                isExpanded ? screenWidth : (screenWidth * 0.94).clamp(580.0, 970.0);
+            return Align(
+              alignment: Alignment.centerRight,
+              child: Material(
+                color: Colors.transparent,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  width: targetWidth,
+                  height: double.infinity,
+                  child: IssueDetailDialog(
+                    projectId: projectId,
+                    projectKey: projectKey,
+                    issue: issue,
+                    siblingIssues: siblingIssues,
+                    onIssueUpdated: onIssueUpdated,
+                    isExpanded: isExpanded,
+                    onToggleExpand: () => setSheetState(() => isExpanded = !isExpanded),
+                  ),
                 ),
               ),
-            ),
-          );
-        },
-        transitionBuilder: (ctx, anim, secondaryAnim, child) {
-          final curved = CurvedAnimation(parent: anim, curve: Curves.easeInOutCubic);
-          return SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(1.0, 0.0),
-              end: Offset.zero,
-            ).animate(curved),
-            child: child,
-          );
-        },
-      );
-    }
+            );
+          },
+        );
+      },
+      transitionBuilder: (ctx, anim, secondaryAnim, child) {
+        final curved = CurvedAnimation(parent: anim, curve: Curves.easeInOutCubic);
+        return SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(1.0, 0.0),
+            end: Offset.zero,
+          ).animate(curved),
+          child: child,
+        );
+      },
+    );
   }
 
   @override
@@ -97,7 +118,10 @@ class IssueDetailDialog extends StatelessWidget {
       projectId: projectId,
       projectKey: projectKey,
       issue: issue,
+      siblingIssues: siblingIssues,
       onIssueUpdated: onIssueUpdated,
+      isExpanded: isExpanded,
+      onToggleExpand: onToggleExpand,
     );
   }
 }

@@ -13,13 +13,20 @@ from app.models.user import User
 from app.schemas.issue import (
     IssueActivityResponse,
     IssueAssigneeUpdate,
+    IssueAttachmentCreate,
+    IssueAttachmentResponse,
+    IssueCommentCreate,
+    IssueCommentResponse,
     IssueCreate,
+    IssueLinkCreate,
+    IssueLinkResponse,
     IssuePageResponse,
     IssuePriorityUpdate,
     IssueRankUpdate,
     IssueResponse,
     IssueStatusUpdate,
     IssueUpdate,
+    IssueWatchResponse,
 )
 from app.services.issue import (
     _resolve_effective_role,
@@ -29,6 +36,7 @@ from app.services.issue import (
     create_issue,
     delete_issue,
     get_issue_activities,
+    get_issue_by_id,
     list_project_issues,
     list_sub_issues,
     move_issue_to_backlog,
@@ -37,6 +45,20 @@ from app.services.issue import (
     reorder_backlog_issue,
     restore_issue,
     update_issue,
+)
+from app.services.issue_extras import (
+    create_issue_attachment,
+    create_issue_comment,
+    create_issue_link,
+    delete_issue_attachment,
+    delete_issue_comment,
+    delete_issue_link,
+    enrich_issue_watch_state,
+    list_issue_attachments,
+    list_issue_comments,
+    list_issue_links,
+    unwatch_issue,
+    watch_issue,
 )
 
 router = APIRouter()
@@ -191,9 +213,12 @@ def list_issues_endpoint(
 )
 def get_issue(
     issue: Annotated[Issue, Depends(require_issue_permission(Permission.ISSUE_READ))],
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
 ) -> IssueResponse:
-    """Retrieve details of an active issue."""
-    return issue
+    """Retrieve details of an active issue including reporter and watch state."""
+    loaded = get_issue_by_id(db, issue.id)
+    return enrich_issue_watch_state(db, loaded, current_user.id)
 
 
 @router.patch(
@@ -221,13 +246,14 @@ def update_issue_endpoint(
         if allow_open_subissues is not None
         else (data.allow_open_subissues or False)
     )
-    return update_issue(
+    updated = update_issue(
         db=db,
         issue=issue,
         actor=current_user,
         data=data,
         allow_open_subissues=effective_allow,
     )
+    return enrich_issue_watch_state(db, updated, current_user.id)
 
 
 @router.delete(
@@ -295,12 +321,13 @@ def update_issue_assignee(
     db: Annotated[Session, Depends(get_db)],
 ) -> IssueResponse:
     """Change the assignee of an issue."""
-    return assign_issue(
+    updated = assign_issue(
         db=db,
         issue=issue,
         actor=current_user,
         assignee_id=data.assignee_id,
     )
+    return enrich_issue_watch_state(db, updated, current_user.id)
 
 
 @router.patch(
@@ -317,12 +344,13 @@ def update_issue_priority(
     db: Annotated[Session, Depends(get_db)],
 ) -> IssueResponse:
     """Change the priority of an issue."""
-    return change_issue_priority(
+    updated = change_issue_priority(
         db=db,
         issue=issue,
         actor=current_user,
         priority=data.priority,
     )
+    return enrich_issue_watch_state(db, updated, current_user.id)
 
 
 @router.patch(
@@ -355,13 +383,14 @@ def update_issue_status(
         if allow_open_subissues is not None
         else data.allow_open_subissues
     )
-    return change_issue_status(
+    updated = change_issue_status(
         db=db,
         issue=issue,
         actor=current_user,
         new_status=data.status,
         allow_open_subissues=effective_allow,
     )
+    return enrich_issue_watch_state(db, updated, current_user.id)
 
 
 @router.get(
@@ -434,3 +463,174 @@ def update_issue_rank_endpoint(
         target_rank=data.target_rank,
         position=data.position,
     )
+
+
+# ---------------------------------------------------------------------------
+# Issue SideSheet Endpoints: Comments, Watchers, Links, Attachments
+# ---------------------------------------------------------------------------
+@router.get(
+    "/{issue_id}/comments",
+    response_model=list[IssueCommentResponse],
+    status_code=status.HTTP_200_OK,
+    summary="List issue comments",
+)
+def get_issue_comments_endpoint(
+    issue: Annotated[Issue, Depends(require_issue_permission(Permission.ISSUE_READ))],
+    db: Annotated[Session, Depends(get_db)],
+) -> list[IssueCommentResponse]:
+    """Retrieve all active comments for an issue."""
+    return list_issue_comments(db=db, issue_id=issue.id)
+
+
+@router.post(
+    "/{issue_id}/comments",
+    response_model=IssueCommentResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create issue comment",
+)
+def create_issue_comment_endpoint(
+    data: IssueCommentCreate,
+    issue: Annotated[Issue, Depends(require_issue_permission(Permission.ISSUE_COMMENT))],
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> IssueCommentResponse:
+    """Post a new comment on an issue."""
+    return create_issue_comment(db=db, issue=issue, actor=current_user, data=data)
+
+
+@router.delete(
+    "/{issue_id}/comments/{comment_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete issue comment",
+)
+def delete_issue_comment_endpoint(
+    comment_id: uuid.UUID,
+    issue: Annotated[Issue, Depends(require_issue_permission(Permission.ISSUE_COMMENT))],
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> None:
+    """Delete a comment (author or project admin/owner)."""
+    delete_issue_comment(
+        db=db,
+        issue=issue,
+        comment_id=comment_id,
+        actor=current_user,
+    )
+
+
+@router.post(
+    "/{issue_id}/watch",
+    response_model=IssueWatchResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Watch issue",
+)
+def watch_issue_endpoint(
+    issue: Annotated[Issue, Depends(require_issue_permission(Permission.ISSUE_READ))],
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> IssueWatchResponse:
+    """Subscribe current user to watch this issue (idempotent)."""
+    return watch_issue(db=db, issue=issue, actor=current_user)
+
+
+@router.delete(
+    "/{issue_id}/watch",
+    response_model=IssueWatchResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Unwatch issue",
+)
+def unwatch_issue_endpoint(
+    issue: Annotated[Issue, Depends(require_issue_permission(Permission.ISSUE_READ))],
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> IssueWatchResponse:
+    """Unsubscribe current user from watching this issue (idempotent)."""
+    return unwatch_issue(db=db, issue=issue, actor=current_user)
+
+
+@router.get(
+    "/{issue_id}/links",
+    response_model=list[IssueLinkResponse],
+    status_code=status.HTTP_200_OK,
+    summary="List issue links",
+)
+def get_issue_links_endpoint(
+    issue: Annotated[Issue, Depends(require_issue_permission(Permission.ISSUE_READ))],
+    db: Annotated[Session, Depends(get_db)],
+) -> list[IssueLinkResponse]:
+    """List internal and external links on an issue."""
+    return list_issue_links(db=db, issue_id=issue.id)
+
+
+@router.post(
+    "/{issue_id}/links",
+    response_model=IssueLinkResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create issue link",
+)
+def create_issue_link_endpoint(
+    data: IssueLinkCreate,
+    issue: Annotated[Issue, Depends(require_issue_permission(Permission.ISSUE_UPDATE))],
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> IssueLinkResponse:
+    """Link an internal issue or external URL to this issue."""
+    return create_issue_link(db=db, issue=issue, actor=current_user, data=data)
+
+
+@router.delete(
+    "/{issue_id}/links/{link_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete issue link",
+)
+def delete_issue_link_endpoint(
+    link_id: uuid.UUID,
+    issue: Annotated[Issue, Depends(require_issue_permission(Permission.ISSUE_UPDATE))],
+    db: Annotated[Session, Depends(get_db)],
+) -> None:
+    """Remove a link from an issue."""
+    delete_issue_link(db=db, issue=issue, link_id=link_id)
+
+
+@router.get(
+    "/{issue_id}/attachments",
+    response_model=list[IssueAttachmentResponse],
+    status_code=status.HTTP_200_OK,
+    summary="List issue attachments",
+)
+def get_issue_attachments_endpoint(
+    issue: Annotated[Issue, Depends(require_issue_permission(Permission.ISSUE_READ))],
+    db: Annotated[Session, Depends(get_db)],
+) -> list[IssueAttachmentResponse]:
+    """List attachments associated with an issue."""
+    return list_issue_attachments(db=db, issue_id=issue.id)
+
+
+@router.post(
+    "/{issue_id}/attachments",
+    response_model=IssueAttachmentResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Add issue attachment",
+)
+def create_issue_attachment_endpoint(
+    data: IssueAttachmentCreate,
+    issue: Annotated[Issue, Depends(require_issue_permission(Permission.ISSUE_UPDATE))],
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> IssueAttachmentResponse:
+    """Attach a URL/file reference to an issue."""
+    return create_issue_attachment(db=db, issue=issue, actor=current_user, data=data)
+
+
+@router.delete(
+    "/{issue_id}/attachments/{attachment_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete issue attachment",
+)
+def delete_issue_attachment_endpoint(
+    attachment_id: uuid.UUID,
+    issue: Annotated[Issue, Depends(require_issue_permission(Permission.ISSUE_UPDATE))],
+    db: Annotated[Session, Depends(get_db)],
+) -> None:
+    """Remove an attachment from an issue."""
+    delete_issue_attachment(db=db, issue=issue, attachment_id=attachment_id)

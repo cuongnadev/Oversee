@@ -19,6 +19,12 @@ from app.models.enums import IssuePriority, IssueStatus, IssueType
 
 if TYPE_CHECKING:
     from app.models.activity import Activity
+    from app.models.issue_extras import (
+        IssueAttachment,
+        IssueComment,
+        IssueLink,
+        IssueWatcher,
+    )
     from app.models.project import Project
     from app.models.sprint import Sprint
     from app.models.user import User
@@ -69,6 +75,13 @@ class Issue(BaseEntity):
         Enum(IssuePriority, native_enum=False, length=50),
         default=IssuePriority.MEDIUM,
         nullable=False,
+    )
+    label: Mapped[str | None] = mapped_column(
+        String(50),
+        nullable=True,
+        index=True,
+        default=None,
+        comment="Single category label for issue (e.g. Frontend, Backend, Design)",
     )
     reporter_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"),
@@ -166,11 +179,53 @@ class Issue(BaseEntity):
         back_populates="issue",
         order_by="Activity.created_at.asc()",
     )
+    comments: Mapped[list[IssueComment]] = relationship(
+        "IssueComment",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        back_populates="issue",
+        order_by="IssueComment.created_at.asc()",
+    )
+    watchers: Mapped[list[IssueWatcher]] = relationship(
+        "IssueWatcher",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        back_populates="issue",
+    )
+    links: Mapped[list[IssueLink]] = relationship(
+        "IssueLink",
+        foreign_keys="IssueLink.issue_id",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        back_populates="issue",
+        order_by="IssueLink.created_at.asc()",
+    )
+    attachments: Mapped[list[IssueAttachment]] = relationship(
+        "IssueAttachment",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        back_populates="issue",
+        order_by="IssueAttachment.created_at.asc()",
+    )
 
     @property
     def is_backlog(self) -> bool:
         """Returns True if the issue is in the product backlog (unassigned to any sprint)."""
         return self.sprint_id is None
+
+    @property
+    def watcher_count(self) -> int:
+        """Returns the number of watchers without triggering lazy-loading on bulk lists."""
+        if hasattr(self, "_watcher_count"):
+            return int(self._watcher_count)
+        if "watchers" in self.__dict__:
+            return len(self.watchers)
+        return 0
+
+    @property
+    def is_watching(self) -> bool:
+        """Returns whether the requesting user watches this issue (populated per-request)."""
+        return bool(getattr(self, "_is_watching", False))
 
     def __repr__(self) -> str:
         return (

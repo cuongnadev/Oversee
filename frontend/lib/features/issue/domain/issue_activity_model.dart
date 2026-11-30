@@ -37,9 +37,16 @@ class IssueActivityModel extends Equatable {
         return 'updated description';
       case 'estimate_changed':
         return 'updated story points';
+      case 'label_changed':
+        return 'updated label';
+      case 'sprint_changed':
+        return 'changed sprint';
+      case 'comment_added':
+        return 'added a comment';
       case 'subissue_added':
         return 'added sub-task';
       case 'created':
+      case 'issue_created':
         return 'created issue';
       case 'reordered':
         return 'reordered backlog';

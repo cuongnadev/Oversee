@@ -148,6 +148,10 @@ class FakeIssueRepository implements IssueRepository {
     IssueType? type,
     IssueStatus? status,
     IssuePriority? priority,
+    String? label,
+    bool clearLabel = false,
+    String? parentId,
+    bool clearParent = false,
     double? estimate,
     String? assigneeId,
     String? sprintId,
@@ -492,8 +496,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(IssueDetailDialog), findsOneWidget);
-      expect(find.text('OVS-101 - Issue Details'), findsOneWidget);
-      expect(find.text('Save Changes'), findsOneWidget);
+      expect(find.text('OVS-101'), findsWidgets);
+      expect(find.text('PROPERTIES'), findsOneWidget);
+      expect(find.text('Auto-saved'), findsOneWidget);
     });
   });
 }
