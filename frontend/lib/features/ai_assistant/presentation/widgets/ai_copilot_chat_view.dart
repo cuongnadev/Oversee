@@ -4,6 +4,8 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:frontend/core/l10n/app_localizations.dart';
 import 'package:frontend/core/theme/app_colors.dart';
 import 'package:frontend/features/ai_assistant/domain/ai_assistant_models.dart';
+import 'package:frontend/features/ai_assistant/domain/ai_slash_command.dart';
+import 'package:frontend/features/ai_assistant/presentation/widgets/ai_slash_command_popup.dart';
 import 'package:frontend/shared/widgets/app_card.dart';
 
 class AiCopilotChatView extends StatefulWidget {
@@ -27,6 +29,20 @@ class AiCopilotChatView extends StatefulWidget {
 class _AiCopilotChatViewState extends State<AiCopilotChatView> {
   final TextEditingController _controller = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+  late final FocusNode _inputFocusNode;
+  List<AiSlashCommand> _matchedCommands = const [];
+  int _selectedCommandIndex = 0;
+  bool _popupDismissed = false;
+
+  bool get _isPopupVisible =>
+      !_popupDismissed && _matchedCommands.isNotEmpty && !widget.isSending;
+
+  @override
+  void initState() {
+    super.initState();
+    _inputFocusNode = FocusNode(onKeyEvent: _handleComposerKeyEvent);
+    _controller.addListener(_handleTextChanged);
+  }
 
   @override
   void didUpdateWidget(covariant AiCopilotChatView oldWidget) {
@@ -47,9 +63,99 @@ class _AiCopilotChatViewState extends State<AiCopilotChatView> {
 
   @override
   void dispose() {
+    _controller.removeListener(_handleTextChanged);
     _controller.dispose();
     _scrollController.dispose();
+    _inputFocusNode.dispose();
     super.dispose();
+  }
+
+  void _handleTextChanged() {
+    final nextMatches = AiSlashCommand.matchInput(_controller.text);
+    final listChanged = nextMatches.length != _matchedCommands.length ||
+        !_sameCommandOrder(nextMatches, _matchedCommands);
+
+    if (listChanged || _popupDismissed) {
+      setState(() {
+        _matchedCommands = nextMatches;
+        _popupDismissed = false;
+        if (nextMatches.isEmpty) {
+          _selectedCommandIndex = 0;
+        } else if (listChanged) {
+          _selectedCommandIndex = 0;
+        } else {
+          _selectedCommandIndex = _selectedCommandIndex.clamp(0, nextMatches.length - 1);
+        }
+      });
+    }
+  }
+
+  bool _sameCommandOrder(List<AiSlashCommand> a, List<AiSlashCommand> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].id != b[i].id) return false;
+    }
+    return true;
+  }
+
+  void _insertCommand(AiSlashCommand cmd) {
+    final inserted = cmd.insertionText;
+    _controller.value = TextEditingValue(
+      text: inserted,
+      selection: TextSelection.collapsed(offset: inserted.length),
+    );
+    setState(() {
+      _matchedCommands = const [];
+      _selectedCommandIndex = 0;
+      _popupDismissed = false;
+    });
+    _inputFocusNode.requestFocus();
+  }
+
+  KeyEventResult _handleComposerKeyEvent(FocusNode node, KeyEvent event) {
+    final isPressOrRepeat = event is KeyDownEvent || event is KeyRepeatEvent;
+    if (!isPressOrRepeat) return KeyEventResult.ignored;
+
+    if (_isPopupVisible) {
+      if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+        setState(() {
+          _selectedCommandIndex = (_selectedCommandIndex + 1) % _matchedCommands.length;
+        });
+        return KeyEventResult.handled;
+      }
+      if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+        setState(() {
+          _selectedCommandIndex =
+              (_selectedCommandIndex - 1 + _matchedCommands.length) % _matchedCommands.length;
+        });
+        return KeyEventResult.handled;
+      }
+      if (event.logicalKey == LogicalKeyboardKey.tab) {
+        _insertCommand(_matchedCommands[_selectedCommandIndex]);
+        return KeyEventResult.handled;
+      }
+      if (event.logicalKey == LogicalKeyboardKey.escape) {
+        setState(() => _popupDismissed = true);
+        return KeyEventResult.handled;
+      }
+      if (event is KeyDownEvent &&
+          event.logicalKey == LogicalKeyboardKey.enter &&
+          !HardwareKeyboard.instance.isShiftPressed) {
+        final selected = _matchedCommands[_selectedCommandIndex];
+        _controller.clear();
+        _submit(selected.commandText);
+        return KeyEventResult.handled;
+      }
+    }
+
+    if (event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.enter &&
+        !HardwareKeyboard.instance.isShiftPressed) {
+      _submit();
+      return KeyEventResult.handled;
+    }
+
+    return KeyEventResult.ignored;
   }
 
   Future<void> _submit([String? overrideText]) async {
@@ -85,6 +191,17 @@ class _AiCopilotChatViewState extends State<AiCopilotChatView> {
                 ),
         ),
         const SizedBox(height: 8),
+        if (_isPopupVisible)
+          AiSlashCommandPopup(
+            commands: _matchedCommands,
+            selectedIndex: _selectedCommandIndex,
+            onHoverIndex: (idx) {
+              if (idx != _selectedCommandIndex) {
+                setState(() => _selectedCommandIndex = idx);
+              }
+            },
+            onSelectCommand: _insertCommand,
+          ),
         _buildComposer(context, isDark, l10n),
       ],
     );
@@ -390,36 +507,26 @@ class _AiCopilotChatViewState extends State<AiCopilotChatView> {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(
-            child: Focus(
-              onKeyEvent: (_, event) {
-                if (event is KeyDownEvent &&
-                    event.logicalKey == LogicalKeyboardKey.enter &&
-                    !HardwareKeyboard.instance.isShiftPressed) {
-                  _submit();
-                  return KeyEventResult.handled;
-                }
-                return KeyEventResult.ignored;
-              },
-              child: TextField(
-                key: const Key('ai_chat_input'),
-                controller: _controller,
-                enabled: !widget.isSending,
-                minLines: 1,
-                maxLines: 4,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  color: AppColors.textPrimaryFor(isDark),
+            child: TextField(
+              key: const Key('ai_chat_input'),
+              focusNode: _inputFocusNode,
+              controller: _controller,
+              enabled: !widget.isSending,
+              minLines: 1,
+              maxLines: 4,
+              style: TextStyle(
+                fontSize: 13.5,
+                color: AppColors.textPrimaryFor(isDark),
+              ),
+              decoration: InputDecoration(
+                hintText: l10n.aiChatInputHint,
+                hintStyle: TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textMutedFor(isDark),
                 ),
-                decoration: InputDecoration(
-                  hintText: l10n.aiChatInputHint,
-                  hintStyle: TextStyle(
-                    fontSize: 13,
-                    color: AppColors.textMutedFor(isDark),
-                  ),
-                  border: InputBorder.none,
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-                ),
+                border: InputBorder.none,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
               ),
             ),
           ),
