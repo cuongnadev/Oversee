@@ -643,6 +643,36 @@ class AppLocalizations {
   String get aiTypeField => tr('Type', 'Loại');
   String get aiEstimateField => tr('Estimate (SP)', 'Ước lượng (SP)');
   String get aiOpenIssue => tr('Open issue', 'Mở issue');
+  String get aiSlashHeader => tr('Commands', 'Lệnh nhanh');
+  String get aiSlashHint => tr('↑↓ navigate · Tab insert · Enter run', '↑↓ di chuyển · Tab chèn · Enter chạy');
+  String get aiSlashRiskDesc => tr(
+        'Summarize active sprint risk, blockers & stale tasks',
+        'Tóm tắt rủi ro sprint, điểm nghẽn & task tồn đọng',
+      );
+  String get aiSlashStandupDesc => tr(
+        'Draft today\'s standup from recent project activity',
+        'Soạn báo cáo standup hôm nay từ hoạt động gần đây',
+      );
+  String get aiSlashWorkloadDesc => tr(
+        'Check team workload & story point balance',
+        'Kiểm tra phân bổ khối lượng & điểm story point',
+      );
+  String get aiSlashDocsDesc => tr(
+        'Summarize project documents & specs',
+        'Tóm tắt tài liệu & đặc tả dự án',
+      );
+  String get aiSlashTriageDesc => tr(
+        'Switch to Triage Notes or draft issues from text (/triage <notes>)',
+        'Chuyển sang Tách Issue hoặc tạo đề xuất ngay (/triage <ghi chú>)',
+      );
+  String get aiSlashAuditDesc => tr(
+        'Switch to Backlog Audit and scan open issues for gaps',
+        'Chuyển sang Kiểm tra Backlog và quét issue thiếu thông tin',
+      );
+  String get aiSlashClearDesc => tr(
+        'Clear the current Copilot chat session',
+        'Xóa lịch sử phiên chat Copilot hiện tại',
+      );
   String aiGapLabel(String gap) {
     switch (gap) {
       case 'missing_description':
