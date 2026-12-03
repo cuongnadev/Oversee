@@ -76,13 +76,19 @@ VALID_STATUS_TRANSITIONS: Final[dict[IssueStatus, set[IssueStatus]]] = {
 
 
 def validate_status_transition(
-    current_status: IssueStatus, target_status: IssueStatus
+    current_status: IssueStatus,
+    target_status: IssueStatus,
+    issue_type: IssueType | None = None,
 ) -> None:
     """
     Validate that transition from current_status to target_status is permitted.
+    Subtasks act as checklist items and can toggle directly between any statuses.
 
     :raises HTTPException: 422 Unprocessable Content if transition is invalid.
     """
+    if issue_type == IssueType.SUBTASK:
+        return
+
     allowed = VALID_STATUS_TRANSITIONS.get(current_status, set())
     if target_status not in allowed:
         allowed_names = sorted(s.value for s in allowed if s != current_status)
@@ -846,7 +852,7 @@ def update_issue(
         and data.status is not None
         and old_status != data.status
     ):
-        validate_status_transition(old_status, data.status)
+        validate_status_transition(old_status, data.status, issue_type=issue.type)
         effective_allow = (
             data.allow_open_subissues
             if getattr(data, "allow_open_subissues", False)
@@ -1221,7 +1227,7 @@ def change_issue_status(
 
     old_status = issue.status
     if old_status != new_status:
-        validate_status_transition(old_status, new_status)
+        validate_status_transition(old_status, new_status, issue_type=issue.type)
         if new_status == IssueStatus.DONE:
             check_open_sub_issues(
                 db, issue.id, allow_open_subissues=allow_open_subissues
