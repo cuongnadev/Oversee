@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/core/enums/app_enums.dart';
@@ -482,5 +483,73 @@ void main() {
       find.byKey(const Key('ai_apply_patch_issue-3')),
     );
     expect(applyBtn.onPressed, isNull);
+  });
+
+  testWidgets('Slash commands execute /risk, /clear, /triage <notes>, and /audit end-to-end',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final aiRepo = _FakeAiAssistantRepository(
+      statusToReturn: const AiStatusModel(
+        enabled: true,
+        providerMode: 'llm',
+        model: 'llama3.2',
+        providerHost: 'localhost:11434',
+        reachable: true,
+      ),
+    );
+    final issueRepo = _FakeIssueRepository();
+
+    await tester.pumpWidget(
+      _buildTestHarness(
+        projectId: 'proj-slash-exec',
+        aiRepo: aiRepo,
+        issueRepo: issueRepo,
+        role: RoleType.member,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final input = find.byKey(const Key('ai_chat_input'));
+
+    // 1. Type "/risk" and press Enter -> dispatches risk chat prompt
+    await tester.tap(input);
+    await tester.enterText(input, '/risk');
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(aiRepo.chatCalls, 1);
+    expect(find.byKey(const Key('ai_ref_chip_OVS-1')), findsOneWidget);
+
+    // 2. Type "/clear" and press Enter -> clears chat back to welcome starter state
+    await tester.tap(input);
+    await tester.enterText(input, '/clear');
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('ai_ref_chip_OVS-1')), findsNothing);
+    expect(find.text('Ask anything about this project'), findsOneWidget);
+
+    // 3. Type "/triage - Fix Safari login loop" -> switches to Triage & generates proposals
+    await tester.tap(input);
+    await tester.enterText(input, '/triage - Fix Safari login loop');
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(aiRepo.triageCalls, 1);
+    expect(find.byKey(const Key('ai_approve_proposal_p1')), findsOneWidget);
+
+    // 4. Switch back to Copilot, type "/audit" + Enter -> switches to Audit & scans backlog
+    await tester.tap(find.text('Copilot'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('ai_chat_input')));
+    await tester.enterText(find.byKey(const Key('ai_chat_input')), '/audit');
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(aiRepo.auditCalls, 1);
+    expect(find.text('OVS-3'), findsOneWidget);
   });
 }

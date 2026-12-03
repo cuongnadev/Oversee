@@ -4,6 +4,7 @@ import 'package:frontend/core/l10n/app_localizations.dart';
 import 'package:frontend/core/theme/app_colors.dart';
 import 'package:frontend/features/ai_assistant/application/ai_assistant_provider.dart';
 import 'package:frontend/features/ai_assistant/domain/ai_assistant_models.dart';
+import 'package:frontend/features/ai_assistant/domain/ai_slash_command.dart';
 import 'package:frontend/features/ai_assistant/presentation/widgets/ai_backlog_audit_view.dart';
 import 'package:frontend/features/ai_assistant/presentation/widgets/ai_copilot_chat_view.dart';
 import 'package:frontend/features/ai_assistant/presentation/widgets/ai_triage_view.dart';
@@ -51,6 +52,51 @@ class AiAssistantScreen extends ConsumerWidget {
       ref.invalidate(projectIssuesProvider(projectId));
     }
 
+    Future<void> handleCopilotInput(String rawInput) async {
+      final parsed = AiSlashCommand.parse(rawInput);
+      if (parsed == null) {
+        await notifier.sendChatMessage(rawInput, locale: localeCode);
+        return;
+      }
+
+      String withArgs(String basePrompt) {
+        return parsed.arguments.isEmpty ? basePrompt : '$basePrompt\n${parsed.arguments}';
+      }
+
+      switch (parsed.command.id) {
+        case AiSlashCommandId.risk:
+          await notifier.sendChatMessage(
+            withArgs(l10n.aiPromptSprintRisk),
+            locale: localeCode,
+          );
+        case AiSlashCommandId.standup:
+          await notifier.sendChatMessage(
+            withArgs(l10n.aiPromptStandup),
+            locale: localeCode,
+          );
+        case AiSlashCommandId.workload:
+          await notifier.sendChatMessage(
+            withArgs(l10n.aiPromptWorkload),
+            locale: localeCode,
+          );
+        case AiSlashCommandId.docs:
+          await notifier.sendChatMessage(
+            withArgs(l10n.aiPromptDocs),
+            locale: localeCode,
+          );
+        case AiSlashCommandId.triage:
+          notifier.setMode(AiWorkspaceMode.triage);
+          if (parsed.arguments.length >= 5) {
+            await notifier.generateTriageProposals(parsed.arguments, locale: localeCode);
+          }
+        case AiSlashCommandId.audit:
+          notifier.setMode(AiWorkspaceMode.audit);
+          await notifier.runBacklogAudit(locale: localeCode);
+        case AiSlashCommandId.clear:
+          notifier.clearActiveSession();
+      }
+    }
+
     return ProjectScreenScaffold(
       workspaceId: workspaceId,
       projectId: projectId,
@@ -78,7 +124,7 @@ class AiAssistantScreen extends ConsumerWidget {
                 AiWorkspaceMode.copilot => AiCopilotChatView(
                     messages: state.messages,
                     isSending: state.isSendingChat,
-                    onSend: (text) => notifier.sendChatMessage(text, locale: localeCode),
+                    onSend: handleCopilotInput,
                     onOpenIssue: openIssueById,
                   ),
                 AiWorkspaceMode.triage => AiTriageView(
