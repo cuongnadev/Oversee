@@ -98,6 +98,7 @@ class FakeIssueRepository implements IssueRepository {
     IssueType type = IssueType.task,
     IssueStatus? status,
     IssuePriority priority = IssuePriority.medium,
+    String? label,
     double? estimate,
     String? assigneeId,
     String? sprintId,

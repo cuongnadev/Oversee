@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:frontend/core/routing/app_router.dart';
 import 'package:frontend/core/routing/route_names.dart';
 import 'package:frontend/core/storage/secure_storage_service.dart';
+import 'package:frontend/features/ai_assistant/presentation/ai_assistant_screen.dart';
 import 'package:frontend/features/auth/application/auth_provider.dart';
 import 'package:frontend/features/auth/application/auth_state.dart';
 import 'package:frontend/features/issue/presentation/backlog_screen.dart';
@@ -232,7 +233,6 @@ void main() {
         (AppRoutes.projectInitiativesPath('ws-1', 'proj-1'), 'No Initiatives or Epics'),
         (AppRoutes.projectDocumentsPath('ws-1', 'proj-1'), 'No Documents Yet'),
         (AppRoutes.projectReportsPath('ws-1', 'proj-1'), 'No Saved Reports Yet'),
-        (AppRoutes.projectAiAssistantPath('ws-1', 'proj-1'), 'AI Assistant Ready Soon'),
         (AppRoutes.projectAutoSchedulePath('ws-1', 'proj-1'), 'No Auto-Schedule Rules Configured'),
         (AppRoutes.projectMembersPath('ws-1', 'proj-1'), 'Dedicated Members Directory'),
         (AppRoutes.projectNotificationsPath('ws-1', 'proj-1'), 'No Notification Rules Yet'),
@@ -248,6 +248,11 @@ void main() {
         expect(find.byType(AppEmptyState), findsOneWidget, reason: 'Route $path');
         expect(find.text(expectedEmptyTitle), findsOneWidget, reason: 'Route $path');
       }
+
+      // AI Assistant route renders the dedicated operational AiAssistantScreen
+      router.go(AppRoutes.projectAiAssistantPath('ws-1', 'proj-1'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AiAssistantScreen), findsOneWidget);
     });
   });
 }
