@@ -28,6 +28,29 @@ class Settings(BaseSettings):
         description="Database connection URL",
     )
 
+    # AI Assistant (OpenAI-compatible endpoint; defaults to local Ollama)
+    ai_enabled: bool = True
+    ai_base_url: str = "http://localhost:11434/v1"
+    ai_model: str = "llama3.2"
+    ai_api_key: str | None = None
+    ai_timeout_seconds: float = Field(default=60.0, ge=5.0, le=300.0)
+
+    @property
+    def ai_provider_host(self) -> str:
+        parsed = urlparse(self.ai_base_url)
+        return parsed.netloc or self.ai_base_url
+
+    @field_validator("ai_base_url")
+    @classmethod
+    def validate_ai_base_url(cls, value: str) -> str:
+        trimmed = value.strip().rstrip("/")
+        if not trimmed:
+            raise ValueError("AI_BASE_URL must not be blank")
+        parsed = urlparse(trimmed)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            raise ValueError("AI_BASE_URL must start with http:// or https:// and include a host")
+        return trimmed
+
     @property
     def cors_origins_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

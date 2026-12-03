@@ -554,6 +554,139 @@ class AppLocalizations {
         'Bạn có chắc muốn xóa Issue này không? Các subtask cũng sẽ bị lưu trữ.',
       );
   String get unassignedLabel => tr('Unassigned', 'Chưa phân công');
+
+  // ── AI Assistant ──────────────────────────────────────────────────────────────
+  String get aiAssistantTitle => tr('AI Assistant', 'Trợ lý AI');
+  String get aiAssistantSubtitle => tr(
+        'Project-aware sprint copilot, note-to-issue triage, and backlog quality audit.',
+        'Trợ lý sprint thông minh, tách issue từ ghi chú và kiểm tra chất lượng backlog.',
+      );
+  String get aiTabCopilot => tr('Copilot', 'Trợ lý Chat');
+  String get aiTabTriage => tr('Triage Notes', 'Tách Issue');
+  String get aiTabAudit => tr('Backlog Audit', 'Kiểm tra Backlog');
+  String get aiClearSession => tr('Clear', 'Xóa phiên');
+  String get aiLocalFallbackBadge => tr('Local Analytics', 'Phân tích nội bộ');
+  String get aiLlmBadge => tr('Ollama / LLM', 'Ollama / LLM');
+  String get aiModeFallbackTag => tr('Fallback', 'Nội bộ');
+  String get aiMetricSprint => tr('Sprint', 'Sprint');
+  String get aiMetricNoSprint => tr('No active sprint', 'Chưa có sprint');
+  String get aiMetricOpen => tr('Open', 'Đang mở');
+  String get aiMetricBlockers => tr('Blockers', 'Điểm nghẽn');
+  String get aiMetricStale => tr('Stale 3d+', 'Tồn 3d+');
+  String get aiMetricUnestimated => tr('Unestimated', 'Chưa ước lượng');
+  String get aiChatWelcomeTitle => tr(
+        'Ask anything about this project',
+        'Hỏi bất kỳ điều gì về dự án này',
+      );
+  String get aiChatWelcomeSubtitle => tr(
+        'Grounded in live sprint metrics, blockers, member workloads, recent activity, and project docs.',
+        'Dựa trên dữ liệu trực tiếp về sprint, điểm nghẽn, khối lượng công việc, hoạt động gần đây và tài liệu.',
+      );
+  String get aiPromptSprintRisk => tr(
+        'Summarize sprint risk & blockers',
+        'Tóm tắt rủi ro sprint & điểm nghẽn',
+      );
+  String get aiPromptStandup => tr(
+        'Draft today\'s standup from recent activity',
+        'Soạn báo cáo standup hôm nay từ hoạt động gần đây',
+      );
+  String get aiPromptWorkload => tr(
+        'Check team workload balance',
+        'Kiểm tra phân bổ khối lượng công việc',
+      );
+  String get aiPromptDocs => tr(
+        'Summarize project documents',
+        'Tóm tắt các tài liệu dự án',
+      );
+  String get aiChatInputHint => tr(
+        'Ask about sprint blockers, standups, workloads, or issues...',
+        'Hỏi về rủi ro sprint, standup, khối lượng công việc hoặc issue...',
+      );
+  String get aiSend => tr('Send', 'Gửi');
+  String get aiThinking => tr('Analyzing project context...', 'Đang phân tích dữ liệu dự án...');
+  String get aiReferencedIssues => tr('Referenced issues', 'Issue liên quan');
+  String get aiTriageInputLabel => tr(
+        'Paste meeting notes, bug reports, or feature ideas',
+        'Dán ghi chú cuộc họp, báo cáo lỗi hoặc ý tưởng tính năng',
+      );
+  String get aiTriageInputHint => tr(
+        'Example:\n- Urgent: fix login redirect loop on Safari\n- Allow exporting sprint burndown to CSV\n- Add keyboard shortcut help modal',
+        'Ví dụ:\n- Khẩn: sửa lỗi vòng lặp đăng nhập trên Safari\n- Cho phép xuất biểu đồ burndown ra CSV\n- Thêm bảng hướng dẫn phím tắt',
+      );
+  String get aiTargetSprintLabel => tr('Target destination', 'Đích tạo issue');
+  String get aiGenerateProposals => tr('Generate Issue Proposals', 'Tạo đề xuất Issue');
+  String get aiGeneratingProposals => tr('Drafting proposals...', 'Đang tạo đề xuất...');
+  String get aiApproveCreate => tr('Approve & Create', 'Duyệt & Tạo');
+  String get aiCreateAll => tr('Create All', 'Tạo tất cả');
+  String get aiCreatedBadge => tr('Created', 'Đã tạo');
+  String get aiDismiss => tr('Dismiss', 'Bỏ qua');
+  String get aiViewerReadOnlyNotice => tr(
+        'Read-only mode: Member role or higher is required to create or update issues.',
+        'Chế độ chỉ xem: Cần quyền Member trở lên để tạo hoặc cập nhật issue.',
+      );
+  String get aiAuditDescription => tr(
+        'Scan open backlog and sprint issues for missing descriptions, acceptance criteria, story point estimates, or labels.',
+        'Quét các issue đang mở để phát hiện thiếu mô tả, tiêu chí nghiệm thu, ước lượng điểm hoặc nhãn.',
+      );
+  String get aiScanBacklog => tr('Scan Backlog', 'Quét Backlog');
+  String get aiScanningBacklog => tr('Auditing backlog...', 'Đang kiểm tra backlog...');
+  String get aiApplyPatch => tr('Apply Patch', 'Áp dụng cập nhật');
+  String get aiAppliedBadge => tr('Applied', 'Đã cập nhật');
+  String get aiNoAuditGaps => tr(
+        'All scanned open issues look well-structured!',
+        'Tất cả issue đang mở đều đã đầy đủ thông tin!',
+      );
+  String get aiCurrentDescriptionLabel => tr('Current description', 'Mô tả hiện tại');
+  String get aiSuggestedDescriptionLabel => tr('Suggested description', 'Mô tả đề xuất');
+  String get aiTitleField => tr('Title', 'Tiêu đề');
+  String get aiDescriptionField => tr('Description', 'Mô tả');
+  String get aiTypeField => tr('Type', 'Loại');
+  String get aiEstimateField => tr('Estimate (SP)', 'Ước lượng (SP)');
+  String get aiOpenIssue => tr('Open issue', 'Mở issue');
+  String get aiSlashHeader => tr('Commands', 'Lệnh nhanh');
+  String get aiSlashHint => tr('↑↓ navigate · Tab insert · Enter run', '↑↓ di chuyển · Tab chèn · Enter chạy');
+  String get aiSlashRiskDesc => tr(
+        'Summarize active sprint risk, blockers & stale tasks',
+        'Tóm tắt rủi ro sprint, điểm nghẽn & task tồn đọng',
+      );
+  String get aiSlashStandupDesc => tr(
+        'Draft today\'s standup from recent project activity',
+        'Soạn báo cáo standup hôm nay từ hoạt động gần đây',
+      );
+  String get aiSlashWorkloadDesc => tr(
+        'Check team workload & story point balance',
+        'Kiểm tra phân bổ khối lượng & điểm story point',
+      );
+  String get aiSlashDocsDesc => tr(
+        'Summarize project documents & specs',
+        'Tóm tắt tài liệu & đặc tả dự án',
+      );
+  String get aiSlashTriageDesc => tr(
+        'Switch to Triage Notes or draft issues from text (/triage <notes>)',
+        'Chuyển sang Tách Issue hoặc tạo đề xuất ngay (/triage <ghi chú>)',
+      );
+  String get aiSlashAuditDesc => tr(
+        'Switch to Backlog Audit and scan open issues for gaps',
+        'Chuyển sang Kiểm tra Backlog và quét issue thiếu thông tin',
+      );
+  String get aiSlashClearDesc => tr(
+        'Clear the current Copilot chat session',
+        'Xóa lịch sử phiên chat Copilot hiện tại',
+      );
+  String aiGapLabel(String gap) {
+    switch (gap) {
+      case 'missing_description':
+        return tr('Short / Missing Description', 'Thiếu mô tả');
+      case 'missing_acceptance_criteria':
+        return tr('No Acceptance Criteria', 'Thiếu tiêu chí nghiệm thu');
+      case 'missing_estimate':
+        return tr('Missing Estimate', 'Chưa ước lượng');
+      case 'missing_label':
+        return tr('Missing Label', 'Thiếu nhãn');
+      default:
+        return gap;
+    }
+  }
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

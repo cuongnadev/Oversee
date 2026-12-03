@@ -491,3 +491,66 @@ def test_change_issue_status_permissions(client, setup_issue_data):
         json={"status": "todo"},
     )
     assert resp_o.status_code == 404
+
+
+def test_subtask_can_toggle_directly_between_open_and_done(client, setup_issue_data):
+    """
+    Subtasks act as checklist items and can transition directly from
+    BACKLOG -> DONE -> TODO -> DONE (via /status and general PATCH),
+    while standard parent tasks remain bound to strict transitions.
+    """
+    proj = setup_issue_data["project"]
+    m = setup_issue_data["proj_member"]
+
+    parent_resp = client.post(
+        f"/api/v1/projects/{proj.id}/issues",
+        headers=_auth_header(m),
+        json={"title": "Parent Task"},
+    )
+    assert parent_resp.status_code == 201
+    parent_id = parent_resp.json()["id"]
+
+    # Create subtask with default status (backlog)
+    sub_resp = client.post(
+        f"/api/v1/projects/{proj.id}/issues",
+        headers=_auth_header(m),
+        json={"title": "Checklist Subtask", "type": "subtask", "parent_id": parent_id},
+    )
+    assert sub_resp.status_code == 201
+    sub_id = sub_resp.json()["id"]
+    assert sub_resp.json()["status"] == "backlog"
+
+    # Toggle BACKLOG -> DONE via /status
+    resp_done = client.patch(
+        f"/api/v1/issues/{sub_id}/status",
+        headers=_auth_header(m),
+        json={"status": "done"},
+    )
+    assert resp_done.status_code == 200
+    assert resp_done.json()["status"] == "done"
+
+    # Uncheck DONE -> TODO via /status
+    resp_todo = client.patch(
+        f"/api/v1/issues/{sub_id}/status",
+        headers=_auth_header(m),
+        json={"status": "todo"},
+    )
+    assert resp_todo.status_code == 200
+    assert resp_todo.json()["status"] == "todo"
+
+    # Re-check TODO -> DONE via general PATCH /issues/{id}
+    resp_done_again = client.patch(
+        f"/api/v1/issues/{sub_id}",
+        headers=_auth_header(m),
+        json={"status": "done"},
+    )
+    assert resp_done_again.status_code == 200
+    assert resp_done_again.json()["status"] == "done"
+
+    # Standard parent task still enforces strict transition (BACKLOG -> DONE rejected)
+    resp_parent_invalid = client.patch(
+        f"/api/v1/issues/{parent_id}/status",
+        headers=_auth_header(m),
+        json={"status": "done"},
+    )
+    assert resp_parent_invalid.status_code == 422

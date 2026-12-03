@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:frontend/core/routing/not_found_screen.dart';
 import 'package:frontend/core/routing/route_names.dart';
+import 'package:frontend/features/ai_assistant/presentation/ai_assistant_screen.dart';
 import 'package:frontend/features/auth/application/auth_provider.dart';
 import 'package:frontend/features/auth/application/auth_state.dart';
 import 'package:frontend/features/auth/presentation/login_screen.dart';
@@ -468,19 +469,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               final projectId = state.pathParameters['projectId']!;
               return _innerPage(
                 state,
-                ProjectFeatureEmptyScreen(
-                  workspaceId: workspaceId,
-                  projectId: projectId,
-                  routeKey: 'ai_assistant',
-                  sectionEyebrow: 'AI Team',
-                  title: 'AI Assistant',
-                  subtitle: 'Ask questions about sprint risk, summarize specs, and triage backlog items.',
-                  badgeLabel: 'BETA',
-                  icon: Icons.auto_awesome_outlined,
-                  emptyTitle: 'AI Assistant Ready Soon',
-                  emptyDescription:
-                      'Start a conversation to summarize sprint blockers, draft acceptance criteria, and estimate scope.',
-                ),
+                AiAssistantScreen(workspaceId: workspaceId, projectId: projectId),
               );
             },
           ),

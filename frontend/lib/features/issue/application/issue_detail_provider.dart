@@ -503,6 +503,7 @@ class IssueDetailNotifier extends StateNotifier<IssueDetailState> {
     final newStatus = isDone ? IssueStatus.done : IssueStatus.todo;
     if (target.status == newStatus) return true;
 
+    final prevIssue = state.issue;
     final prevSubIssues = List<IssueModel>.from(state.subIssues);
     final optimisticList = List<IssueModel>.from(state.subIssues);
     optimisticList[index] = target.copyWith(status: newStatus);
@@ -532,7 +533,11 @@ class IssueDetailNotifier extends StateNotifier<IssueDetailState> {
       return true;
     } catch (e) {
       final msg = e is AppException ? e.message : e.toString();
-      state = state.copyWith(subIssues: prevSubIssues, errorMessage: () => msg);
+      state = state.copyWith(
+        issue: prevIssue,
+        subIssues: prevSubIssues,
+        errorMessage: () => msg,
+      );
       return false;
     }
   }
