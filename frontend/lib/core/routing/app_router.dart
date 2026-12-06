@@ -13,6 +13,7 @@ import 'package:frontend/features/issue/presentation/backlog_screen.dart';
 import 'package:frontend/features/issue/presentation/calendar_screen.dart';
 import 'package:frontend/features/issue/presentation/issues_list_screen.dart';
 import 'package:frontend/features/issue/presentation/timeline_screen.dart';
+import 'package:frontend/features/my_tasks/presentation/my_tasks_screen.dart';
 import 'package:frontend/features/project/presentation/create_project_screen.dart';
 import 'package:frontend/features/project/presentation/project_feature_empty_screen.dart';
 import 'package:frontend/features/project/presentation/project_list_screen.dart';
@@ -253,21 +254,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               final projectId = state.pathParameters['projectId']!;
               return _innerPage(
                 state,
-                ProjectFeatureEmptyScreen(
-                  workspaceId: workspaceId,
-                  projectId: projectId,
-                  routeKey: 'my_tasks',
-                  sectionEyebrow: 'Workspace',
-                  title: 'My Tasks',
-                  subtitle: 'Personal queue of issues assigned to you across sprints and backlog.',
-                  icon: Icons.checklist_rounded,
-                  emptyTitle: 'No Tasks Assigned Yet',
-                  emptyDescription:
-                      'Issues assigned to you will appear here with due dates, priorities, and sprint context.',
-                  primaryActionLabel: 'Browse Backlog',
-                  primaryActionIcon: Icons.layers_outlined,
-                  primaryActionPath: AppRoutes.projectBacklogPath(workspaceId, projectId),
-                ),
+                MyTasksScreen(workspaceId: workspaceId, projectId: projectId),
               );
             },
           ),

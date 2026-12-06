@@ -687,6 +687,25 @@ class AppLocalizations {
         return gap;
     }
   }
+
+  // Core Workspace Pages (Issue #186)
+  String get myTasksSubtitle => tr(
+        'Personal queue of issues assigned to you with inline status, priority & due date edits.',
+        'Danh sách công việc được giao cho bạn với thao tác đổi trạng thái, ưu tiên & hạn chót trực tiếp.',
+      );
+  String get myTasksEmptyTitle => tr('No tasks assigned to you', 'Chưa có công việc nào được giao');
+  String get myTasksEmptyDesc => tr(
+        'Issues assigned to you will appear here grouped by status or due date.',
+        'Các issue được giao cho bạn sẽ xuất hiện tại đây theo trạng thái hoặc hạn chót.',
+      );
+  String get scopeProject => tr('Current Project', 'Dự án hiện tại');
+  String get scopeWorkspace => tr('All Workspace', 'Toàn Workspace');
+  String get groupByStatus => tr('By Status', 'Theo trạng thái');
+  String get groupByDueDate => tr('By Due Date', 'Theo hạn chót');
+  String get dueOverdue => tr('Overdue', 'Quá hạn');
+  String get dueToday => tr('Today', 'Hôm nay');
+  String get dueUpcoming => tr('Upcoming', 'Sắp tới');
+  String get dueNoDate => tr('No due date', 'Chưa có hạn');
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

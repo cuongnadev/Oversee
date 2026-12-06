@@ -7,6 +7,8 @@ import 'package:frontend/features/issue/domain/issue_sidesheet_models.dart';
 class IssueModel extends Equatable {
   final String id;
   final String projectId;
+  final String? projectKey;
+  final String? projectName;
   final int issueNumber;
   final String title;
   final String? description;
@@ -23,6 +25,7 @@ class IssueModel extends Equatable {
   final bool isBacklog;
   final DateTime? startDate;
   final DateTime? endDate;
+  final DateTime? completedAt;
   final DateTime? createdAt;
   final DateTime? updatedAt;
   final DateTime? deletedAt;
@@ -37,6 +40,8 @@ class IssueModel extends Equatable {
   const IssueModel({
     required this.id,
     required this.projectId,
+    this.projectKey,
+    this.projectName,
     required this.issueNumber,
     required this.title,
     this.description,
@@ -53,6 +58,7 @@ class IssueModel extends Equatable {
     this.isBacklog = true,
     this.startDate,
     this.endDate,
+    this.completedAt,
     this.createdAt,
     this.updatedAt,
     this.deletedAt,
@@ -65,7 +71,8 @@ class IssueModel extends Equatable {
     this.completedSubIssueCount = 0,
   });
 
-  String formattedKey(String projectKey) => '${projectKey.toUpperCase()}-$issueNumber';
+  String formattedKey(String fallbackProjectKey) =>
+      '${(projectKey ?? fallbackProjectKey).toUpperCase()}-$issueNumber';
 
   factory IssueModel.fromJson(Map<String, dynamic> json) {
     int subCount = 0;
@@ -85,6 +92,8 @@ class IssueModel extends Equatable {
     return IssueModel(
       id: json['id'] as String,
       projectId: (json['project_id'] as String?) ?? '',
+      projectKey: json['project_key'] as String?,
+      projectName: json['project_name'] as String?,
       issueNumber: (json['issue_number'] as int?) ?? 0,
       title: (json['title'] as String?) ?? '',
       description: json['description'] as String?,
@@ -101,6 +110,8 @@ class IssueModel extends Equatable {
       isBacklog: (json['is_backlog'] as bool?) ?? true,
       startDate: json['start_date'] != null ? DateTime.tryParse(json['start_date'] as String) : null,
       endDate: json['end_date'] != null ? DateTime.tryParse(json['end_date'] as String) : null,
+      completedAt:
+          json['completed_at'] != null ? DateTime.tryParse(json['completed_at'] as String) : null,
       createdAt: json['created_at'] != null ? DateTime.tryParse(json['created_at'] as String) : null,
       updatedAt: json['updated_at'] != null ? DateTime.tryParse(json['updated_at'] as String) : null,
       deletedAt: json['deleted_at'] != null ? DateTime.tryParse(json['deleted_at'] as String) : null,
@@ -118,6 +129,8 @@ class IssueModel extends Equatable {
     return {
       'id': id,
       'project_id': projectId,
+      'project_key': projectKey,
+      'project_name': projectName,
       'issue_number': issueNumber,
       'title': title,
       'description': description,
@@ -134,6 +147,7 @@ class IssueModel extends Equatable {
       'is_backlog': isBacklog,
       'start_date': startDate?.toIso8601String(),
       'end_date': endDate?.toIso8601String(),
+      'completed_at': completedAt?.toIso8601String(),
       'created_at': createdAt?.toIso8601String(),
       'updated_at': updatedAt?.toIso8601String(),
       'deleted_at': deletedAt?.toIso8601String(),
@@ -148,6 +162,8 @@ class IssueModel extends Equatable {
   IssueModel copyWith({
     String? id,
     String? projectId,
+    String? projectKey,
+    String? projectName,
     int? issueNumber,
     String? title,
     String? description,
@@ -170,6 +186,7 @@ class IssueModel extends Equatable {
     bool clearStartDate = false,
     DateTime? endDate,
     bool clearEndDate = false,
+    DateTime? completedAt,
     DateTime? createdAt,
     DateTime? updatedAt,
     DateTime? deletedAt,
@@ -184,6 +201,8 @@ class IssueModel extends Equatable {
     return IssueModel(
       id: id ?? this.id,
       projectId: projectId ?? this.projectId,
+      projectKey: projectKey ?? this.projectKey,
+      projectName: projectName ?? this.projectName,
       issueNumber: issueNumber ?? this.issueNumber,
       title: title ?? this.title,
       description: description ?? this.description,
@@ -200,6 +219,7 @@ class IssueModel extends Equatable {
       isBacklog: clearSprint ? true : (isBacklog ?? this.isBacklog),
       startDate: clearStartDate ? null : (startDate ?? this.startDate),
       endDate: clearEndDate ? null : (endDate ?? this.endDate),
+      completedAt: completedAt ?? this.completedAt,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
@@ -217,6 +237,8 @@ class IssueModel extends Equatable {
   List<Object?> get props => [
         id,
         projectId,
+        projectKey,
+        projectName,
         issueNumber,
         title,
         description,
@@ -233,6 +255,7 @@ class IssueModel extends Equatable {
         isBacklog,
         startDate,
         endDate,
+        completedAt,
         createdAt,
         updatedAt,
         deletedAt,

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/core/constants/api_constants.dart';
+import 'package:frontend/core/constants/workspace_api_endpoints.dart';
 import 'package:frontend/core/enums/app_enums.dart';
 import 'package:frontend/core/network/api_client.dart';
 import 'package:frontend/features/issue/domain/backlog_grouped_model.dart';
@@ -41,6 +42,31 @@ class IssueRepository {
 
     final response = await _client.get<Map<String, dynamic>>(
       '${ApiConstants.projects}/$projectId/issues',
+      queryParameters: queryParams,
+    );
+    return IssuePageModel.fromJson(response.data!);
+  }
+
+  /// Lists tasks assigned to current user across a workspace (`GET /api/v1/workspaces/{id}/my-tasks`).
+  Future<IssuePageModel> listWorkspaceMyTasks(
+    String workspaceId, {
+    int page = 1,
+    int pageSize = 100,
+    String? search,
+    IssuePriority? priority,
+    IssueStatus? status,
+    String? dueFilter,
+  }) async {
+    final queryParams = <String, dynamic>{
+      'page': page,
+      'page_size': pageSize,
+      if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+      if (priority != null) 'priority': priority.value,
+      if (status != null) 'status': status.value,
+      if (dueFilter != null && dueFilter.isNotEmpty) 'due_filter': dueFilter,
+    };
+    final response = await _client.get<Map<String, dynamic>>(
+      WorkspaceApiEndpoints.workspaceMyTasks(workspaceId),
       queryParameters: queryParams,
     );
     return IssuePageModel.fromJson(response.data!);
