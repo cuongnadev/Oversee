@@ -14,6 +14,7 @@ from app.models.enums import (
     IssuePriority,
     IssueStatus,
     IssueType,
+    NotificationType,
     Permission,
     RoleType,
     SprintStatus,
@@ -26,6 +27,7 @@ from app.models.issue_extras import (
     IssueWatcher,
 )
 from app.models.membership import ProjectMember, WorkspaceMember
+from app.models.notification import Notification, NotificationPreference
 from app.models.project import Project
 from app.models.sprint import Sprint
 from app.models.user import User
@@ -47,6 +49,9 @@ __all__ = [
     "IssueStatus",
     "IssueType",
     "IssueWatcher",
+    "Notification",
+    "NotificationPreference",
+    "NotificationType",
     "Permission",
     "Project",
     "ProjectMember",

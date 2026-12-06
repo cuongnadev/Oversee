@@ -94,3 +94,13 @@ class IssueLinkType(str, enum.Enum):
     BLOCKED_BY = "blocked_by"
     DUPLICATES = "duplicates"
     EXTERNAL = "external"
+
+
+class NotificationType(str, enum.Enum):
+    """Notification event categories for Inbox & Bell popover."""
+
+    ASSIGNED = "assigned"
+    MENTIONED = "mentioned"
+    COMMENTED = "commented"
+    STATUS_CHANGED = "status_changed"
+    SPRINT_CHANGED = "sprint_changed"

@@ -132,6 +132,25 @@ class Issue(BaseEntity):
         default=None,
         comment="Planned due/end date for timeline/calendar scheduling",
     )
+    completed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+        default=None,
+        index=True,
+        comment="Timestamp when the issue transitioned into DONE status",
+    )
+
+    @property
+    def project_key(self) -> str | None:
+        if "project" in self.__dict__ and self.project is not None:
+            return self.project.key
+        return None
+
+    @property
+    def project_name(self) -> str | None:
+        if "project" in self.__dict__ and self.project is not None:
+            return self.project.name
+        return None
 
     def __init__(self, **kwargs: Any) -> None:
         kwargs.setdefault("backlog_rank", 0.0)

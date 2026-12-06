@@ -3,6 +3,7 @@ import json
 import logging
 import math
 import uuid
+from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
 from fastapi import HTTPException, status
@@ -32,6 +33,11 @@ from app.schemas.issue import (
     IssuePageResponse,
     IssueResponse,
     IssueUpdate,
+)
+
+from app.services.notification import (
+    emit_assignment_notification,
+    emit_status_change_notifications,
 )
 
 logger = logging.getLogger("oversee.activity")
@@ -467,6 +473,7 @@ def create_issue(
         backlog_rank=data.backlog_rank if data.backlog_rank is not None else 0.0,
         start_date=data.start_date,
         end_date=data.end_date,
+        completed_at=datetime.now(UTC) if data.status == IssueStatus.DONE else None,
     )
     db.add(new_issue)
     db.commit()
@@ -480,6 +487,10 @@ def create_issue(
         new_value=new_issue.title,
         db=db,
     )
+    if new_issue.assignee_id is not None:
+        emit_assignment_notification(
+            db, issue=new_issue, actor=actor, recipient_id=new_issue.assignee_id
+        )
     db.commit()
 
     return get_issue_by_id(db, new_issue.id)
@@ -860,6 +871,9 @@ def update_issue(
         )
         if data.status == IssueStatus.DONE:
             check_open_sub_issues(db, issue.id, allow_open_subissues=effective_allow)
+            issue.completed_at = datetime.now(UTC)
+        elif old_status == IssueStatus.DONE:
+            issue.completed_at = None
         issue.status = data.status
 
     if "priority" in update_dict:
@@ -1021,6 +1035,13 @@ def update_issue(
             else issue.status,
             db=db,
         )
+        emit_status_change_notifications(
+            db,
+            issue=issue,
+            actor=actor,
+            old_status=old_status,
+            new_status=issue.status,
+        )
 
     if old_assignee != issue.assignee_id:
         log_activity(
@@ -1031,6 +1052,10 @@ def update_issue(
             new_value=issue.assignee_id,
             db=db,
         )
+        if issue.assignee_id is not None:
+            emit_assignment_notification(
+                db, issue=issue, actor=actor, recipient_id=issue.assignee_id
+            )
 
     if old_priority != issue.priority:
         log_activity(
@@ -1149,6 +1174,10 @@ def assign_issue(
             new_value=issue.assignee_id,
             db=db,
         )
+        if issue.assignee_id is not None:
+            emit_assignment_notification(
+                db, issue=issue, actor=actor, recipient_id=issue.assignee_id
+            )
         db.commit()
 
     return get_issue_by_id(db, issue.id)
@@ -1232,6 +1261,9 @@ def change_issue_status(
             check_open_sub_issues(
                 db, issue.id, allow_open_subissues=allow_open_subissues
             )
+            issue.completed_at = datetime.now(UTC)
+        elif old_status == IssueStatus.DONE:
+            issue.completed_at = None
         issue.status = new_status
         db.commit()
         db.refresh(issue)
@@ -1245,6 +1277,13 @@ def change_issue_status(
             if hasattr(issue.status, "value")
             else issue.status,
             db=db,
+        )
+        emit_status_change_notifications(
+            db,
+            issue=issue,
+            actor=actor,
+            old_status=old_status,
+            new_status=issue.status,
         )
         db.commit()
 
@@ -1882,3 +1921,85 @@ def reorder_backlog_issue(
     db.commit()
     db.refresh(issue)
     return issue
+
+
+def list_workspace_my_tasks(
+    db: Session,
+    *,
+    workspace_id: uuid.UUID,
+    user_id: uuid.UUID,
+    status_filter: list[IssueStatus] | None = None,
+    priority_filter: list[IssuePriority] | None = None,
+    due_filter: str | None = None,
+    search: str | None = None,
+    page: int = 1,
+    page_size: int = 100,
+) -> tuple[list[Issue], int]:
+    """List issues across all active projects in a workspace assigned to the given user."""
+    now = datetime.now(UTC)
+    today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    tomorrow_start = today_start + timedelta(days=1)
+
+    filters = [
+        Project.workspace_id == workspace_id,
+        Project.deleted_at.is_(None),
+        Issue.deleted_at.is_(None),
+        Issue.assignee_id == user_id,
+    ]
+    if status_filter:
+        filters.append(Issue.status.in_(status_filter))
+    if priority_filter:
+        filters.append(Issue.priority.in_(priority_filter))
+    if search and search.strip():
+        pattern = f"%{search.strip()}%"
+        filters.append(
+            or_(
+                Issue.title.ilike(pattern),
+                Issue.description.ilike(pattern),
+            )
+        )
+
+    if due_filter:
+        df = due_filter.lower()
+        if df == "overdue":
+            filters.append(Issue.end_date.is_not(None))
+            filters.append(Issue.end_date < today_start)
+            filters.append(Issue.status.notin_([IssueStatus.DONE, IssueStatus.CANCELED]))
+        elif df == "today":
+            filters.append(Issue.end_date.is_not(None))
+            filters.append(Issue.end_date >= today_start)
+            filters.append(Issue.end_date < tomorrow_start)
+        elif df == "upcoming":
+            filters.append(Issue.end_date.is_not(None))
+            filters.append(Issue.end_date >= tomorrow_start)
+        elif df == "no_date":
+            filters.append(Issue.end_date.is_(None))
+
+    total = int(
+        db.scalar(
+            select(func.count(Issue.id))
+            .join(Project, Project.id == Issue.project_id)
+            .where(*filters)
+        )
+        or 0
+    )
+
+    offset = (page - 1) * page_size
+    items = list(
+        db.scalars(
+            select(Issue)
+            .join(Project, Project.id == Issue.project_id)
+            .options(
+                selectinload(Issue.project),
+                selectinload(Issue.parent),
+                selectinload(Issue.sub_issues),
+                selectinload(Issue.assignee),
+                selectinload(Issue.reporter),
+            )
+            .where(*filters)
+            .order_by(Issue.updated_at.desc(), Issue.issue_number.asc())
+            .offset(offset)
+            .limit(page_size)
+        ).all()
+    )
+    return items, total

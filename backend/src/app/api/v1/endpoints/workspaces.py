@@ -6,9 +6,10 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, require_workspace_role
 from app.db.session import get_db
-from app.models.enums import RoleType
+from app.models.enums import IssuePriority, IssueStatus, RoleType
 from app.models.membership import WorkspaceMember
 from app.models.user import User
+from app.schemas.issue import IssuePageResponse
 from app.schemas.membership import (
     WorkspaceMemberCreate,
     WorkspaceMemberResponse,
@@ -24,6 +25,7 @@ from app.schemas.workspace import (
     WorkspaceResponse,
     WorkspaceUpdate,
 )
+from app.services.issue import list_workspace_my_tasks
 from app.services.project import (
     create_project,
     list_workspace_projects,
@@ -295,6 +297,50 @@ def list_projects_in_workspace(
     )
     total_pages = (total + page_size - 1) // page_size if total > 0 else 0
     return ProjectPageResponse(
+        items=items,
+        total=total,
+        page=page,
+        page_size=page_size,
+        total_pages=total_pages,
+    )
+
+
+@router.get(
+    "/{workspace_id}/my-tasks",
+    response_model=IssuePageResponse,
+    status_code=status.HTTP_200_OK,
+    summary="List tasks assigned to current user across the workspace",
+)
+def get_workspace_my_tasks(
+    workspace_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    member: Annotated[
+        WorkspaceMember, Depends(require_workspace_role(RoleType.VIEWER))
+    ],
+    db: Annotated[Session, Depends(get_db)],
+    status_filter: list[IssueStatus] | None = Query(default=None, alias="status"),
+    priority_filter: list[IssuePriority] | None = Query(default=None, alias="priority"),
+    due_filter: str | None = Query(
+        default=None,
+        description="Filter by due bucket: overdue, today, upcoming, no_date",
+    ),
+    search: str | None = Query(default=None),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=100, ge=1, le=200),
+) -> IssuePageResponse:
+    items, total = list_workspace_my_tasks(
+        db=db,
+        workspace_id=workspace_id,
+        user_id=current_user.id,
+        status_filter=status_filter,
+        priority_filter=priority_filter,
+        due_filter=due_filter,
+        search=search,
+        page=page,
+        page_size=page_size,
+    )
+    total_pages = (total + page_size - 1) // page_size if total > 0 else 0
+    return IssuePageResponse(
         items=items,
         total=total,
         page=page,
