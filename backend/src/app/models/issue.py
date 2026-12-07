@@ -106,6 +106,12 @@ class Issue(BaseEntity):
         index=True,
         default=None,
     )
+    initiative_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("initiatives.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+        default=None,
+    )
     estimate: Mapped[float | None] = mapped_column(
         Float,
         nullable=True,

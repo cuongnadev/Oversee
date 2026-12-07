@@ -469,6 +469,7 @@ def create_issue(
         assignee_id=data.assignee_id,
         parent_id=data.parent_id,
         sprint_id=data.sprint_id,
+        initiative_id=data.initiative_id,
         estimate=data.estimate,
         backlog_rank=data.backlog_rank if data.backlog_rank is not None else 0.0,
         start_date=data.start_date,
@@ -995,6 +996,9 @@ def update_issue(
             issue.sprint_id = data.sprint_id
         else:
             issue.sprint_id = None
+
+    if "initiative_id" in update_dict:
+        issue.initiative_id = data.initiative_id
 
     if "estimate" in update_dict:
         issue.estimate = data.estimate

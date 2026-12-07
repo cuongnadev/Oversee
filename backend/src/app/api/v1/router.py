@@ -8,6 +8,7 @@ from app.api.v1.endpoints import (
     issues,
     notifications,
     projects,
+    roadmap,
     sprints,
     users,
     workspaces,
@@ -23,6 +24,7 @@ api_router.include_router(
 )
 api_router.include_router(workspaces.router, prefix="/workspaces", tags=["workspaces"])
 api_router.include_router(projects.router, prefix="/projects", tags=["projects"])
+api_router.include_router(roadmap.router, tags=["roadmap"])
 api_router.include_router(ai.router, prefix="/projects", tags=["ai"])
 api_router.include_router(issues.router, prefix="/issues", tags=["issues"])
 api_router.include_router(sprints.router, prefix="/sprints", tags=["sprints"])

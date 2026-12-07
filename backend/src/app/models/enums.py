@@ -104,3 +104,21 @@ class NotificationType(str, enum.Enum):
     COMMENTED = "commented"
     STATUS_CHANGED = "status_changed"
     SPRINT_CHANGED = "sprint_changed"
+
+
+class InitiativeStatus(str, enum.Enum):
+    """Lifecycle states for strategic Initiatives."""
+
+    PLANNED = "planned"
+    IN_PROGRESS = "in_progress"
+    COMPLETED = "completed"
+    ON_HOLD = "on_hold"
+    CANCELED = "canceled"
+
+
+class MilestoneStatus(str, enum.Enum):
+    """Lifecycle states for Roadmap Milestones."""
+
+    PLANNED = "planned"
+    REACHED = "reached"
+    MISSED = "missed"

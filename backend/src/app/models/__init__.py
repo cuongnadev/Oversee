@@ -10,15 +10,18 @@ from app.models.base import (
 )
 from app.models.document import Document
 from app.models.enums import (
+    InitiativeStatus,
     IssueLinkType,
     IssuePriority,
     IssueStatus,
     IssueType,
+    MilestoneStatus,
     NotificationType,
     Permission,
     RoleType,
     SprintStatus,
 )
+from app.models.initiative import Initiative, Milestone
 from app.models.issue import Issue
 from app.models.issue_extras import (
     IssueAttachment,
@@ -40,6 +43,8 @@ __all__ = [
     "BaseAuditEntity",
     "BaseEntity",
     "Document",
+    "Initiative",
+    "InitiativeStatus",
     "Issue",
     "IssueAttachment",
     "IssueComment",
@@ -49,6 +54,8 @@ __all__ = [
     "IssueStatus",
     "IssueType",
     "IssueWatcher",
+    "Milestone",
+    "MilestoneStatus",
     "Notification",
     "NotificationPreference",
     "NotificationType",
