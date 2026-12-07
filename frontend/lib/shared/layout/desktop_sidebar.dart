@@ -8,6 +8,7 @@ import 'package:frontend/core/theme/app_colors.dart';
 import 'package:frontend/core/theme/app_typography.dart';
 import 'package:frontend/core/theme/theme_provider.dart';
 import 'package:frontend/features/auth/application/auth_provider.dart';
+import 'package:frontend/features/notifications/application/notifications_provider.dart';
 import 'package:frontend/features/project/application/project_list_provider.dart';
 import 'package:frontend/features/project/domain/project_model.dart';
 import 'package:frontend/features/project/presentation/widgets/create_project_dialog.dart';
@@ -295,6 +296,12 @@ class _DesktopSidebarState extends ConsumerState<DesktopSidebar> {
                         for (final item in items)
                           _SidebarNavItem(
                             item: item,
+                            badgeTextOverride: item.keyName == 'inbox'
+                                ? () {
+                                    final unread = ref.watch(unreadNotificationsCountProvider);
+                                    return unread > 0 ? (unread > 99 ? '99+' : '$unread') : null;
+                                  }()
+                                : null,
                             isSelected: _isItemSelected(item.keyName),
                             isExpanded: isExpanded,
                             isDark: isDark,
@@ -780,6 +787,7 @@ class _SidebarGroupHeadingState extends State<_SidebarGroupHeading> {
 /// Figma `.nav-item` matching exact active/hover/inactive CSS tokens & 2px left accent bar.
 class _SidebarNavItem extends StatefulWidget {
   final NavItem item;
+  final String? badgeTextOverride;
   final bool isSelected;
   final bool isExpanded;
   final bool isDark;
@@ -787,6 +795,7 @@ class _SidebarNavItem extends StatefulWidget {
 
   const _SidebarNavItem({
     required this.item,
+    this.badgeTextOverride,
     required this.isSelected,
     required this.isExpanded,
     required this.isDark,
@@ -870,13 +879,15 @@ class _SidebarNavItemState extends State<_SidebarNavItem> {
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          if (widget.item.badgeText != null)
+                          if ((widget.badgeTextOverride ?? widget.item.badgeText) != null)
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 5.0, vertical: 1.0),
                               decoration: BoxDecoration(
                                 color: widget.item.isAccentBadge
                                     ? Colors.transparent
-                                    : AppColors.surface3For(widget.isDark),
+                                    : (widget.badgeTextOverride != null
+                                        ? accentSoft
+                                        : AppColors.surface3For(widget.isDark)),
                                 borderRadius: BorderRadius.circular(AppColors.radiusSm),
                                 border: widget.item.isAccentBadge
                                     ? Border.all(
@@ -886,12 +897,15 @@ class _SidebarNavItemState extends State<_SidebarNavItem> {
                                     : null,
                               ),
                               child: Text(
-                                widget.item.badgeText!,
+                                (widget.badgeTextOverride ?? widget.item.badgeText)!,
                                 style: TextStyle(
                                   fontSize: widget.item.isAccentBadge ? 7.5 : 9.0,
                                   fontWeight: FontWeight.w500,
                                   letterSpacing: widget.item.isAccentBadge ? 0.6 : 0.0,
-                                  color: widget.item.isAccentBadge ? accentColor : textSecondary,
+                                  color: (widget.item.isAccentBadge ||
+                                          widget.badgeTextOverride != null)
+                                      ? accentColor
+                                      : textSecondary,
                                 ),
                               ),
                             )

@@ -9,6 +9,7 @@ import 'package:frontend/features/auth/application/auth_state.dart';
 import 'package:frontend/features/auth/presentation/login_screen.dart';
 import 'package:frontend/features/auth/presentation/register_screen.dart';
 import 'package:frontend/features/dashboard/presentation/dashboard_screen.dart';
+import 'package:frontend/features/inbox/presentation/inbox_screen.dart';
 import 'package:frontend/features/issue/presentation/backlog_screen.dart';
 import 'package:frontend/features/issue/presentation/calendar_screen.dart';
 import 'package:frontend/features/issue/presentation/issues_list_screen.dart';
@@ -229,21 +230,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               final projectId = state.pathParameters['projectId']!;
               return _innerPage(
                 state,
-                ProjectFeatureEmptyScreen(
-                  workspaceId: workspaceId,
-                  projectId: projectId,
-                  routeKey: 'inbox',
-                  sectionEyebrow: 'Workspace',
-                  title: 'Inbox',
-                  subtitle: 'Mentions, review requests, and issue updates directed to you.',
-                  icon: Icons.inbox_outlined,
-                  emptyTitle: 'Your Inbox is Clear',
-                  emptyDescription:
-                      'You have no unread mentions, assignments, or status updates in this project yet.',
-                  primaryActionLabel: 'Open Kanban Board',
-                  primaryActionIcon: Icons.view_kanban_outlined,
-                  primaryActionPath: AppRoutes.projectBoardPath(workspaceId, projectId),
-                ),
+                InboxScreen(workspaceId: workspaceId, projectId: projectId),
               );
             },
           ),

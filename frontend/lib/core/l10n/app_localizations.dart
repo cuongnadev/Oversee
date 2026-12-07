@@ -706,6 +706,11 @@ class AppLocalizations {
   String get dueToday => tr('Today', 'Hôm nay');
   String get dueUpcoming => tr('Upcoming', 'Sắp tới');
   String get dueNoDate => tr('No due date', 'Chưa có hạn');
+  String get inboxEmptyTitle => tr('Your inbox is clear', 'Hộp thư của bạn trống');
+  String get inboxEmptyDesc => tr(
+        'Mentions, task assignments, comments, and status updates will show up here.',
+        'Các lượt nhắc đến, công việc được giao, bình luận và cập nhật trạng thái sẽ hiển thị ở đây.',
+      );
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
