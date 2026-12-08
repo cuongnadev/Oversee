@@ -721,6 +721,11 @@ class AppLocalizations {
         'Create an Initiative or Epic to organize deliverables and monitor completion percentage.',
         'Tạo Initiative hoặc Epic để phân cấp đầu việc và theo dõi phần trăm hoàn thành.',
       );
+  String get roadmapEmptyTitle => tr('No roadmap items yet', 'Chưa có mục nào trên Roadmap');
+  String get roadmapEmptyDesc => tr(
+        'Add Epics or Milestones to visualize delivery timelines across weeks, months, and quarters.',
+        'Thêm Epic hoặc Milestone để hiển thị lộ trình theo tuần, tháng và quý.',
+      );
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
