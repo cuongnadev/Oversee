@@ -711,6 +711,16 @@ class AppLocalizations {
         'Mentions, task assignments, comments, and status updates will show up here.',
         'Các lượt nhắc đến, công việc được giao, bình luận và cập nhật trạng thái sẽ hiển thị ở đây.',
       );
+  String get initiativesSubtitle => tr(
+        'Track Initiative → Epics → Issues hierarchy with automatic progress rollup.',
+        'Theo dõi cấu trúc Initiative → Epic → Issue với thanh tiến độ tự động tính từ child tasks.',
+      );
+  String get initiativesEmptyTitle =>
+      tr('No initiatives or epics yet', 'Chưa có Initiative hoặc Epic nào');
+  String get initiativesEmptyDesc => tr(
+        'Create an Initiative or Epic to organize deliverables and monitor completion percentage.',
+        'Tạo Initiative hoặc Epic để phân cấp đầu việc và theo dõi phần trăm hoàn thành.',
+      );
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
