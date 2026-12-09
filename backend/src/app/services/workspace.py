@@ -260,19 +260,46 @@ def list_workspace_members(
     workspace_id: uuid.UUID,
 ) -> list[WorkspaceMember]:
     """
-    Retrieve all members of a workspace.
-
-    :param db: Active database session.
-    :param workspace_id: ID of the workspace.
-    :return: List of WorkspaceMember entities with related User data loaded.
+    Retrieve all members of a workspace enriched with active & completed task counts.
     """
+    from app.models.enums import IssueStatus
+    from app.models.issue import Issue
+    from app.models.project import Project
+
     stmt = (
         select(WorkspaceMember)
         .options(selectinload(WorkspaceMember.user))
         .where(WorkspaceMember.workspace_id == workspace_id)
         .order_by(WorkspaceMember.created_at.asc())
     )
-    return list(db.scalars(stmt).all())
+    members = list(db.scalars(stmt).all())
+
+    counts_rows = db.execute(
+        select(Issue.assignee_id, Issue.status, func.count(Issue.id))
+        .join(Project, Project.id == Issue.project_id)
+        .where(
+            Project.workspace_id == workspace_id,
+            Project.deleted_at.is_(None),
+            Issue.deleted_at.is_(None),
+            Issue.assignee_id.is_not(None),
+        )
+        .group_by(Issue.assignee_id, Issue.status)
+    ).all()
+
+    active_by_user: dict[uuid.UUID, int] = {}
+    done_by_user: dict[uuid.UUID, int] = {}
+    for assignee_id, issue_status, cnt in counts_rows:
+        if assignee_id is None:
+            continue
+        if issue_status == IssueStatus.DONE:
+            done_by_user[assignee_id] = done_by_user.get(assignee_id, 0) + int(cnt)
+        elif issue_status != IssueStatus.CANCELED:
+            active_by_user[assignee_id] = active_by_user.get(assignee_id, 0) + int(cnt)
+
+    for m in members:
+        m.active_task_count = active_by_user.get(m.user_id, 0)
+        m.completed_task_count = done_by_user.get(m.user_id, 0)
+    return members
 
 
 def update_workspace_member_role(

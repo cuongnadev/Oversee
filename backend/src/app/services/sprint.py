@@ -698,10 +698,17 @@ def get_sprint_progress(
                 date_str = current_d.isoformat()
                 ideal = round(total_story_points * (1.0 - (day_offset / total_days)), 2)
 
-                if sprint.status == SprintStatus.COMPLETED:
-                    actual = remaining_story_points if current_d <= end_d else None
-                elif current_d <= today_d:
-                    actual = remaining_story_points
+                if sprint.status == SprintStatus.COMPLETED or current_d <= today_d:
+                    done_by_day = sum(
+                        (i.estimate or 0.0)
+                        for i in issues
+                        if i.status == IssueStatus.DONE
+                        and (
+                            (i.completed_at is not None and i.completed_at.date() <= current_d)
+                            or (i.completed_at is None and i.updated_at.date() <= current_d)
+                        )
+                    )
+                    actual = round(max(0.0, total_story_points - done_by_day), 2)
                 else:
                     actual = None
 
