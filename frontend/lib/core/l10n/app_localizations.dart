@@ -264,6 +264,8 @@ class AppLocalizations {
         return tr('Reports', 'Báo cáo');
       case 'members':
         return tr('Members', 'Thành viên');
+      case 'notifications':
+        return tr('Notifications', 'Thông báo');
       default:
         return rawTitle;
     }
@@ -725,6 +727,10 @@ class AppLocalizations {
   String get roadmapEmptyDesc => tr(
         'Add Epics or Milestones to visualize delivery timelines across weeks, months, and quarters.',
         'Thêm Epic hoặc Milestone để hiển thị lộ trình theo tuần, tháng và quý.',
+      );
+  String get membersSubtitle => tr(
+        'Manage team roles, active task workload, and workspace invitations.',
+        'Quản lý vai trò thành viên, số công việc đang phụ trách và lời mời tham gia.',
       );
 }
 

@@ -15,7 +15,9 @@ import 'package:frontend/features/issue/presentation/backlog_screen.dart';
 import 'package:frontend/features/issue/presentation/calendar_screen.dart';
 import 'package:frontend/features/issue/presentation/issues_list_screen.dart';
 import 'package:frontend/features/issue/presentation/timeline_screen.dart';
+import 'package:frontend/features/members/presentation/members_screen.dart';
 import 'package:frontend/features/my_tasks/presentation/my_tasks_screen.dart';
+import 'package:frontend/features/notifications/presentation/notification_settings_screen.dart';
 import 'package:frontend/features/project/presentation/create_project_screen.dart';
 import 'package:frontend/features/project/presentation/project_feature_empty_screen.dart';
 import 'package:frontend/features/project/presentation/project_list_screen.dart';
@@ -452,21 +454,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               final projectId = state.pathParameters['projectId']!;
               return _innerPage(
                 state,
-                ProjectFeatureEmptyScreen(
-                  workspaceId: workspaceId,
-                  projectId: projectId,
-                  routeKey: 'members',
-                  sectionEyebrow: 'Configuration',
-                  title: 'Members',
-                  subtitle: 'Project collaborators, team roles, and workspace membership permissions.',
-                  icon: Icons.people_outline_rounded,
-                  emptyTitle: 'Dedicated Members Directory',
-                  emptyDescription:
-                      'Manage project-level collaborators in Project Settings or organization roles in Workspace Settings.',
-                  primaryActionLabel: 'Open Project Settings',
-                  primaryActionIcon: Icons.tune_rounded,
-                  primaryActionPath: AppRoutes.projectSettingsPath(workspaceId, projectId),
-                ),
+                MembersScreen(workspaceId: workspaceId, projectId: projectId),
               );
             },
           ),
@@ -477,18 +465,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               final projectId = state.pathParameters['projectId']!;
               return _innerPage(
                 state,
-                ProjectFeatureEmptyScreen(
-                  workspaceId: workspaceId,
-                  projectId: projectId,
-                  routeKey: 'notifications',
-                  sectionEyebrow: 'Configuration',
-                  title: 'Notifications',
-                  subtitle: 'Configure alert channels, digest cadence, and issue event triggers.',
-                  icon: Icons.notifications_none_rounded,
-                  emptyTitle: 'No Notification Rules Yet',
-                  emptyDescription:
-                      'Customize in-app, email, and webhook alerts for sprint transitions and mentions.',
-                ),
+                NotificationSettingsScreen(workspaceId: workspaceId, projectId: projectId),
               );
             },
           ),
