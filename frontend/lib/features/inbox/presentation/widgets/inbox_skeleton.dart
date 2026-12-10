@@ -12,8 +12,8 @@ class InboxSkeleton extends StatelessWidget {
     return ListView.separated(
       padding: const EdgeInsets.all(12),
       itemCount: 6,
-      separatorBuilder: (_, __) => const SizedBox(height: 8),
-      itemBuilder: (_, __) {
+      separatorBuilder: (_, _) => const SizedBox(height: 8),
+      itemBuilder: (_, _) {
         return Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(

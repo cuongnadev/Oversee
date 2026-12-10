@@ -24,6 +24,7 @@ import 'package:frontend/features/project/presentation/project_list_screen.dart'
 import 'package:frontend/features/project/presentation/project_overview_screen.dart';
 import 'package:frontend/features/project/presentation/project_settings_screen.dart';
 import 'package:frontend/features/project/presentation/widgets/project_screen_scaffold.dart';
+import 'package:frontend/features/reports/presentation/reports_screen.dart';
 import 'package:frontend/features/roadmap/presentation/roadmap_screen.dart';
 import 'package:frontend/features/sprint/presentation/kanban_board_screen.dart';
 import 'package:frontend/features/sprint/presentation/sprint_overview_screen.dart';
@@ -392,21 +393,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               final projectId = state.pathParameters['projectId']!;
               return _innerPage(
                 state,
-                ProjectFeatureEmptyScreen(
-                  workspaceId: workspaceId,
-                  projectId: projectId,
-                  routeKey: 'reports',
-                  sectionEyebrow: 'Knowledge',
-                  title: 'Reports',
-                  subtitle: 'Velocity trends, cycle time breakdowns, and exportable sprint summaries.',
-                  icon: Icons.bar_chart_outlined,
-                  emptyTitle: 'No Saved Reports Yet',
-                  emptyDescription:
-                      'Generate custom delivery reports or inspect live burndown metrics in the Sprint Dashboard.',
-                  primaryActionLabel: 'Open Sprint Dashboard',
-                  primaryActionIcon: Icons.space_dashboard_outlined,
-                  primaryActionPath: AppRoutes.projectDashboardPath(workspaceId, projectId),
-                ),
+                ReportsScreen(workspaceId: workspaceId, projectId: projectId),
               );
             },
           ),

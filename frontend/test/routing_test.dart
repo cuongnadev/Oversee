@@ -7,9 +7,16 @@ import 'package:frontend/core/storage/secure_storage_service.dart';
 import 'package:frontend/features/ai_assistant/presentation/ai_assistant_screen.dart';
 import 'package:frontend/features/auth/application/auth_provider.dart';
 import 'package:frontend/features/auth/application/auth_state.dart';
+import 'package:frontend/features/inbox/presentation/inbox_screen.dart';
+import 'package:frontend/features/initiatives/presentation/initiatives_screen.dart';
 import 'package:frontend/features/issue/presentation/backlog_screen.dart';
+import 'package:frontend/features/members/presentation/members_screen.dart';
+import 'package:frontend/features/my_tasks/presentation/my_tasks_screen.dart';
+import 'package:frontend/features/notifications/presentation/notification_settings_screen.dart';
 import 'package:frontend/features/project/presentation/create_project_screen.dart';
 import 'package:frontend/features/project/presentation/project_feature_empty_screen.dart';
+import 'package:frontend/features/reports/presentation/reports_screen.dart';
+import 'package:frontend/features/roadmap/presentation/roadmap_screen.dart';
 import 'package:frontend/features/sprint/presentation/kanban_board_screen.dart';
 import 'package:frontend/features/workspace/presentation/create_workspace_screen.dart';
 import 'package:frontend/shared/widgets/app_empty_state.dart';
@@ -227,15 +234,8 @@ void main() {
 
       final router = capturedRef.read(appRouterProvider);
       final additionalRoutes = <(String, String)>[
-        (AppRoutes.projectInboxPath('ws-1', 'proj-1'), 'Your Inbox is Clear'),
-        (AppRoutes.projectMyTasksPath('ws-1', 'proj-1'), 'No Tasks Assigned Yet'),
-        (AppRoutes.projectRoadmapPath('ws-1', 'proj-1'), 'No Roadmap Milestones Yet'),
-        (AppRoutes.projectInitiativesPath('ws-1', 'proj-1'), 'No Initiatives or Epics'),
         (AppRoutes.projectDocumentsPath('ws-1', 'proj-1'), 'No Documents Yet'),
-        (AppRoutes.projectReportsPath('ws-1', 'proj-1'), 'No Saved Reports Yet'),
         (AppRoutes.projectAutoSchedulePath('ws-1', 'proj-1'), 'No Auto-Schedule Rules Configured'),
-        (AppRoutes.projectMembersPath('ws-1', 'proj-1'), 'Dedicated Members Directory'),
-        (AppRoutes.projectNotificationsPath('ws-1', 'proj-1'), 'No Notification Rules Yet'),
         (AppRoutes.projectIntegrationsPath('ws-1', 'proj-1'), 'No Integrations Connected'),
         (AppRoutes.projectApiDocsPath('ws-1', 'proj-1'), 'API Reference Portal'),
         (AppRoutes.projectDeveloperPath('ws-1', 'proj-1'), 'No Developer Tokens Yet'),
@@ -249,10 +249,24 @@ void main() {
         expect(find.text(expectedEmptyTitle), findsOneWidget, reason: 'Route $path');
       }
 
-      // AI Assistant route renders the dedicated operational AiAssistantScreen
-      router.go(AppRoutes.projectAiAssistantPath('ws-1', 'proj-1'));
-      await tester.pumpAndSettle();
-      expect(find.byType(AiAssistantScreen), findsOneWidget);
+      // Implemented core workspace routes (Issue #186) & AI Assistant
+      final operationalRoutes = <(String, Type)>[
+        (AppRoutes.projectInboxPath('ws-1', 'proj-1'), InboxScreen),
+        (AppRoutes.projectMyTasksPath('ws-1', 'proj-1'), MyTasksScreen),
+        (AppRoutes.projectRoadmapPath('ws-1', 'proj-1'), RoadmapScreen),
+        (AppRoutes.projectInitiativesPath('ws-1', 'proj-1'), InitiativesScreen),
+        (AppRoutes.projectReportsPath('ws-1', 'proj-1'), ReportsScreen),
+        (AppRoutes.projectMembersPath('ws-1', 'proj-1'), MembersScreen),
+        (AppRoutes.projectNotificationsPath('ws-1', 'proj-1'), NotificationSettingsScreen),
+        (AppRoutes.projectAiAssistantPath('ws-1', 'proj-1'), AiAssistantScreen),
+      ];
+
+      for (final (path, screenType) in operationalRoutes) {
+        router.go(path);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(find.byType(screenType), findsOneWidget, reason: 'Route $path');
+      }
     });
   });
 }

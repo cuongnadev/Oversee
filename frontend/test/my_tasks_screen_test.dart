@@ -210,7 +210,7 @@ void main() {
         ),
       ]
       ..workspaceIssues = [
-        IssueModel(
+        const IssueModel(
           id: 'i-99',
           projectId: 'p-2',
           projectKey: 'BET',

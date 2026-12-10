@@ -732,6 +732,15 @@ class AppLocalizations {
         'Manage team roles, active task workload, and workspace invitations.',
         'Quản lý vai trò thành viên, số công việc đang phụ trách và lời mời tham gia.',
       );
+  String get reportsSubtitle => tr(
+        'Real-time burn-down, burn-up, sprint velocity, and team workload insights.',
+        'Biểu đồ burn-down, burn-up, velocity qua các sprint và phân bổ công việc thực tế.',
+      );
+  String get reportsEmptyTitle => tr('No analytics data yet', 'Chưa có dữ liệu thống kê');
+  String get reportsEmptyDesc => tr(
+        'Create tasks and sprints in this project to generate burn-down, velocity, and workload charts.',
+        'Tạo công việc và sprint trong dự án để hiển thị biểu đồ burn-down, velocity và workload.',
+      );
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

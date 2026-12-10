@@ -292,7 +292,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       child: ListView.separated(
         padding: const EdgeInsets.all(12),
         itemCount: state.items.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 8),
+        separatorBuilder: (_, _) => const SizedBox(height: 8),
         itemBuilder: (context, index) {
           final item = state.items[index];
           return InboxListTile(
