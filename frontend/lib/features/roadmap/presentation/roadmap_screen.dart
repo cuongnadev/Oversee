@@ -32,6 +32,9 @@ class RoadmapScreen extends ConsumerStatefulWidget {
 class _RoadmapScreenState extends ConsumerState<RoadmapScreen> {
   late DateTime _windowStart;
   final ScrollController _hScroll = ScrollController();
+  final ScrollController _leftVScroll = ScrollController();
+  final ScrollController _rightVScroll = ScrollController();
+  bool _syncingScroll = false;
 
   static const double _leftColWidth = 240.0;
 
@@ -40,11 +43,25 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen> {
     super.initState();
     final now = DateTime.now();
     _windowStart = DateTime(now.year, now.month, now.day).subtract(const Duration(days: 7));
+    _leftVScroll.addListener(() {
+      if (_syncingScroll || !_rightVScroll.hasClients) return;
+      _syncingScroll = true;
+      _rightVScroll.jumpTo(_leftVScroll.offset);
+      _syncingScroll = false;
+    });
+    _rightVScroll.addListener(() {
+      if (_syncingScroll || !_leftVScroll.hasClients) return;
+      _syncingScroll = true;
+      _leftVScroll.jumpTo(_rightVScroll.offset);
+      _syncingScroll = false;
+    });
   }
 
   @override
   void dispose() {
     _hScroll.dispose();
+    _leftVScroll.dispose();
+    _rightVScroll.dispose();
     super.dispose();
   }
 
@@ -318,6 +335,7 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen> {
                   ),
                   Expanded(
                     child: ListView(
+                      controller: _leftVScroll,
                       children: [
                         ...data.epics.map((epic) => Container(
                               height: 40,
@@ -428,6 +446,7 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen> {
                             _buildDateHeader(isDark, state.zoom, gridWidth),
                             Expanded(
                               child: ListView(
+                                controller: _rightVScroll,
                                 children: [
                                   ...data.epics.map((epic) => Container(
                                         decoration: BoxDecoration(

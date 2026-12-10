@@ -52,7 +52,12 @@ def get_project_reports(
             status_code=status.HTTP_404_NOT_FOUND, detail="Project not found."
         )
     role = _resolve_effective_role(db, project_id, actor.id)
-    if not role or not role_has_permission(role, Permission.ISSUE_READ):
+    if not role:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Project not found.",
+        )
+    if not role_has_permission(role, Permission.ISSUE_READ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Insufficient permissions to view project reports.",

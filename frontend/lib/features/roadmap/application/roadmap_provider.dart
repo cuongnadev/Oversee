@@ -92,9 +92,7 @@ class RoadmapNotifier extends StateNotifier<RoadmapState> {
     final idx = prev.epics.indexWhere((e) => e.id == epicId);
     if (idx == -1) return false;
 
-    final clampedEnd = endDate.isBefore(startDate) || endDate.isAtSameMomentAs(startDate)
-        ? startDate.add(const Duration(days: 1))
-        : endDate;
+    final clampedEnd = endDate.isBefore(startDate) ? startDate : endDate;
 
     final nextEpics = List<EpicTreeModel>.from(prev.epics);
     nextEpics[idx] = nextEpics[idx].copyWith(

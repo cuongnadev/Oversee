@@ -70,20 +70,17 @@ class _FakeIssueRepo implements IssueRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 
   @override
-  Future<IssuePageModel> listProjectIssues(
+  Future<IssuePageModel> listProjectAssignedIssues(
     String projectId, {
+    required String assigneeId,
     int page = 1,
     int pageSize = 100,
-    String? search,
-    IssuePriority? priority,
-    IssueType? type,
-    IssueStatus? status,
-    String? sort,
   }) async {
     if (failLoad) throw const NetworkException(message: 'Connection failed');
+    final list = projectIssues.where((i) => i.assigneeId == assigneeId).toList();
     return IssuePageModel(
-      items: List.of(projectIssues),
-      total: projectIssues.length,
+      items: list,
+      total: list.length,
       page: 1,
       pageSize: pageSize,
       totalPages: 1,

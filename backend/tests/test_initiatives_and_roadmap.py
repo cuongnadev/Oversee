@@ -301,3 +301,122 @@ def test_milestones_crud_and_roadmap_aggregation(api_client, roadmap_env):
 
     r_ms_del = api_client.delete(f"/api/v1/milestones/{ms_id}", headers=_auth(owner))
     assert r_ms_del.status_code == 204
+
+
+def test_cross_tenant_idor_and_rbac_isolation(api_client, db_session, roadmap_env):
+    owner = roadmap_env["owner"]
+    proj = roadmap_env["proj"]
+    now = datetime.now(UTC)
+
+    # Create a separate Tenant B user, workspace, project, initiative, and epic
+    outsider = User(
+        email="tenant_b@example.com",
+        hashed_password=hash_password("Password123!"),
+        full_name="Tenant B User",
+    )
+    viewer = User(
+        email="tenant_a_viewer@example.com",
+        hashed_password=hash_password("Password123!"),
+        full_name="Tenant A Viewer",
+    )
+    db_session.add_all([outsider, viewer])
+    db_session.flush()
+
+    ws_b = Workspace(name="Tenant B WS", slug="tenant-b-ws", owner_id=outsider.id)
+    db_session.add(ws_b)
+    db_session.flush()
+    db_session.add(
+        WorkspaceMember(workspace_id=ws_b.id, user_id=outsider.id, role=RoleType.OWNER)
+    )
+    proj_b = Project(name="Tenant B Proj", key="TBP", workspace_id=ws_b.id)
+    db_session.add(proj_b)
+    db_session.flush()
+    db_session.add(
+        ProjectMember(project_id=proj_b.id, user_id=outsider.id, role=RoleType.OWNER)
+    )
+    db_session.add(
+        WorkspaceMember(
+            workspace_id=roadmap_env["ws"].id, user_id=viewer.id, role=RoleType.VIEWER
+        )
+    )
+    db_session.add(
+        ProjectMember(project_id=proj.id, user_id=viewer.id, role=RoleType.VIEWER)
+    )
+    db_session.commit()
+
+    # Tenant B creates an initiative & epic in Project B
+    r_init_b = api_client.post(
+        f"/api/v1/projects/{proj_b.id}/initiatives",
+        headers=_auth(outsider),
+        json={"name": "Secret Tenant B Initiative"},
+    )
+    assert r_init_b.status_code == 201
+    init_b_id = r_init_b.json()["id"]
+
+    r_epic_b = api_client.post(
+        f"/api/v1/projects/{proj_b.id}/issues",
+        headers=_auth(outsider),
+        json={"title": "Secret Tenant B Epic", "type": "epic"},
+    )
+    assert r_epic_b.status_code == 201
+    epic_b_id = r_epic_b.json()["id"]
+
+    # 1. Outsider gets 404 (not 403) probing Tenant A roadmap/initiatives/reports
+    assert (
+        api_client.get(
+            f"/api/v1/projects/{proj.id}/initiatives/hierarchy",
+            headers=_auth(outsider),
+        ).status_code
+        == 404
+    )
+    assert (
+        api_client.get(
+            f"/api/v1/projects/{proj.id}/roadmap", headers=_auth(outsider)
+        ).status_code
+        == 404
+    )
+    assert (
+        api_client.get(
+            f"/api/v1/projects/{proj.id}/reports", headers=_auth(outsider)
+        ).status_code
+        == 404
+    )
+
+    # 2. Tenant A owner cannot link Tenant B's initiative_id on an Issue (returns 400, not 201/500)
+    r_bad_issue = api_client.post(
+        f"/api/v1/projects/{proj.id}/issues",
+        headers=_auth(owner),
+        json={"title": "Cross tenant link", "type": "epic", "initiative_id": init_b_id},
+    )
+    assert r_bad_issue.status_code == 400
+
+    # 3. Tenant A owner cannot set Initiative.owner_id to Tenant B outsider (no PII leak)
+    r_bad_owner = api_client.post(
+        f"/api/v1/projects/{proj.id}/initiatives",
+        headers=_auth(owner),
+        json={"name": "PII probe", "owner_id": str(outsider.id)},
+    )
+    assert r_bad_owner.status_code == 400
+
+    # 4. Tenant A owner cannot link Milestone.epic_id to Tenant B's epic
+    r_bad_ms = api_client.post(
+        f"/api/v1/projects/{proj.id}/milestones",
+        headers=_auth(owner),
+        json={
+            "name": "Cross tenant ms",
+            "target_date": now.isoformat(),
+            "epic_id": epic_b_id,
+        },
+    )
+    assert r_bad_ms.status_code == 400
+
+    # 5. Tenant A VIEWER cannot create initiatives or milestones (403)
+    assert (
+        api_client.post(
+            f"/api/v1/projects/{proj.id}/initiatives",
+            headers=_auth(viewer),
+            json={"name": "Viewer should fail"},
+        ).status_code
+        == 403
+    )
+

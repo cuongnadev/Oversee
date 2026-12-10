@@ -252,14 +252,14 @@ void main() {
     );
     await notifier.load();
 
-    // Pass endDate earlier than startDate -> notifier clamps endDate to startDate + 1 day
+    // Pass endDate earlier than startDate -> notifier clamps endDate to startDate (1-day epic allowed)
     await notifier.updateEpicDates(
       'e-1',
       startDate: now,
       endDate: now.subtract(const Duration(days: 3)),
     );
     expect(issueRepo.lastUpdatedStart, now);
-    expect(issueRepo.lastUpdatedEnd!.isAfter(now), isTrue);
+    expect(issueRepo.lastUpdatedEnd, now);
   });
 
   testWidgets('supports creating milestone, empty state, and error retry', (tester) async {

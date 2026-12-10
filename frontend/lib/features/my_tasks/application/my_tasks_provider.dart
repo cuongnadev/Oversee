@@ -205,10 +205,19 @@ class MyTasksNotifier extends StateNotifier<MyTasksState> {
           args.workspaceId,
           pageSize: 100,
         );
-      } else {
-        page = await _issueRepository.listProjectIssues(
+      } else if (_currentUserId != null) {
+        page = await _issueRepository.listProjectAssignedIssues(
           args.projectId,
+          assigneeId: _currentUserId,
           pageSize: 100,
+        );
+      } else {
+        page = const IssuePageModel(
+          items: [],
+          total: 0,
+          page: 1,
+          pageSize: 100,
+          totalPages: 0,
         );
       }
 
@@ -357,13 +366,19 @@ class MyTasksNotifier extends StateNotifier<MyTasksState> {
     final prev = List<IssueModel>.from(state.tasks);
     final current = prev[idx];
 
-    if (dueDate != null &&
-        current.startDate != null &&
-        dueDate.isBefore(current.startDate!)) {
-      state = state.copyWith(
-        toastError: () => 'Due date cannot be earlier than start date.',
+    if (dueDate != null && current.startDate != null) {
+      final dueDay = DateTime(dueDate.year, dueDate.month, dueDate.day);
+      final startDay = DateTime(
+        current.startDate!.year,
+        current.startDate!.month,
+        current.startDate!.day,
       );
-      return false;
+      if (dueDay.isBefore(startDay)) {
+        state = state.copyWith(
+          toastError: () => 'Due date cannot be earlier than start date.',
+        );
+        return false;
+      }
     }
 
     final next = List<IssueModel>.from(prev);

@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:frontend/core/l10n/app_localizations.dart';
@@ -298,7 +298,7 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
                               border: Border.all(color: borderColor),
                             ),
                             child: Text(
-                              'âŒ˜ K',
+                              '⌘ K',
                               style: TextStyle(
                                 fontSize: 9.0,
                                 fontWeight: FontWeight.w500,
@@ -319,7 +319,7 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
                   onPressed: () => _openQuickCommand(context),
                 ),
 
-              // Quick Create Dropdown Button (Figma "+ Táº¡o má»›i" -> "+ Create")
+              // Quick Create Dropdown Button (Figma "+ Tạo mới" -> "+ Create")
               if (projectId != null) ...[
                 _QuickCreateMenuButton(
                   projectId: projectId!,
@@ -609,7 +609,7 @@ class _TopbarIconButton extends StatelessWidget {
   }
 }
 
-/// Figma "+ Táº¡o má»›i" / "+ Create" button with dropdown for Issue, Epic, Sprint, Document.
+/// Figma "+ Tạo mới" / "+ Create" button with dropdown for Issue, Epic, Sprint, Document.
 class _QuickCreateMenuButton extends StatelessWidget {
   final String projectId;
   final bool compact;

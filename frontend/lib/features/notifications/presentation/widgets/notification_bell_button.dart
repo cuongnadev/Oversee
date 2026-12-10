@@ -32,7 +32,7 @@ class _NotificationBellButtonState extends ConsumerState<NotificationBellButton>
       if (!mounted) return;
       final state = ref.read(notificationsProvider);
       if (!state.hasLoaded && !state.isLoading) {
-        ref.read(notificationsProvider.notifier).load(silent: true);
+        ref.read(notificationsProvider.notifier).loadBell();
       }
     });
   }
@@ -121,7 +121,7 @@ class _NotificationBellButtonState extends ConsumerState<NotificationBellButton>
                 ),
               ),
               Divider(height: 1, color: AppColors.borderFor(isDark)),
-              if (state.items.isEmpty)
+              if (state.bellItems.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
                   child: Column(
@@ -152,12 +152,12 @@ class _NotificationBellButtonState extends ConsumerState<NotificationBellButton>
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         for (int idx = 0;
-                            idx < (state.items.length > 6 ? 6 : state.items.length);
+                            idx < (state.bellItems.length > 6 ? 6 : state.bellItems.length);
                             idx++) ...[
                           if (idx > 0)
                             Divider(height: 1, color: AppColors.borderSoftFor(isDark)),
                           () {
-                            final item = state.items[idx];
+                            final item = state.bellItems[idx];
                             return InkWell(
                               onTap: () {
                                 notifier.toggleRead(item.id, isRead: true);
@@ -295,7 +295,7 @@ class _NotificationBellButtonState extends ConsumerState<NotificationBellButton>
             if (_menuController.isOpen) {
               _menuController.close();
             } else {
-              notifier.load(silent: true);
+              notifier.loadBell();
               _menuController.open();
             }
           },

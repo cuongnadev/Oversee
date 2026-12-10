@@ -107,6 +107,7 @@ class MembersDirectoryState extends Equatable {
     RoleType? roleFilter,
     bool clearRoleFilter = false,
     RoleType? currentUserRole,
+    bool clearCurrentUserRole = false,
     String? currentUserId,
     bool? isLoading,
     String? Function()? errorMessage,
@@ -117,7 +118,9 @@ class MembersDirectoryState extends Equatable {
       scope: scope ?? this.scope,
       searchQuery: searchQuery ?? this.searchQuery,
       roleFilter: clearRoleFilter ? null : (roleFilter ?? this.roleFilter),
-      currentUserRole: currentUserRole ?? this.currentUserRole,
+      currentUserRole: clearCurrentUserRole
+          ? null
+          : (currentUserRole ?? this.currentUserRole),
       currentUserId: currentUserId ?? this.currentUserId,
       isLoading: isLoading ?? this.isLoading,
       errorMessage: errorMessage != null ? errorMessage() : this.errorMessage,
@@ -197,11 +200,30 @@ class MembersDirectoryNotifier extends StateNotifier<MembersDirectoryState> {
             break;
           }
         }
+        // Inherit Workspace OWNER/ADMIN privileges when viewing Project scope
+        if (state.scope == MembersScope.project &&
+            myRole != RoleType.owner) {
+          try {
+            final wsMembers = await _workspaceRepo.getWorkspaceMembers(args.workspaceId);
+            for (final wm in wsMembers) {
+              if (wm.userId == _currentUserId &&
+                  (wm.role == RoleType.owner || wm.role == RoleType.admin)) {
+                if (myRole == null || wm.role == RoleType.owner) {
+                  myRole = wm.role;
+                }
+                break;
+              }
+            }
+          } catch (_) {
+            // Non-fatal fallback if workspace member query fails
+          }
+        }
       }
 
       state = state.copyWith(
         members: list,
         currentUserRole: myRole,
+        clearCurrentUserRole: myRole == null,
         isLoading: false,
         errorMessage: () => null,
       );

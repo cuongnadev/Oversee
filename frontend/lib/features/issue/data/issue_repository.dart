@@ -47,6 +47,24 @@ class IssueRepository {
     return IssuePageModel.fromJson(response.data!);
   }
 
+  /// Lists project issues filtered server-side by assignee (`GET /api/v1/projects/{id}/issues?assignee_id=...`).
+  Future<IssuePageModel> listProjectAssignedIssues(
+    String projectId, {
+    required String assigneeId,
+    int page = 1,
+    int pageSize = 100,
+  }) async {
+    final response = await _client.get<Map<String, dynamic>>(
+      '${ApiConstants.projects}/$projectId/issues',
+      queryParameters: {
+        'page': page,
+        'page_size': pageSize,
+        'assignee_id': assigneeId,
+      },
+    );
+    return IssuePageModel.fromJson(response.data!);
+  }
+
   /// Lists tasks assigned to current user across a workspace (`GET /api/v1/workspaces/{id}/my-tasks`).
   Future<IssuePageModel> listWorkspaceMyTasks(
     String workspaceId, {

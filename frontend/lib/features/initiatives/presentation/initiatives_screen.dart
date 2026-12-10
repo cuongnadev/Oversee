@@ -53,6 +53,26 @@ class InitiativesScreen extends ConsumerWidget {
     }
   }
 
+  Future<void> _confirmDeleteInitiative(
+    BuildContext context,
+    InitiativeTreeModel init,
+    InitiativesNotifier notifier,
+  ) async {
+    final confirmed = await AppConfirmationDialog.show(
+      context,
+      title: 'Delete "${init.name}"?',
+      message: 'Linked epics will remain in the project as unassigned epics.',
+      confirmText: 'Delete',
+      isDestructive: true,
+    );
+    if (confirmed == true) {
+      final ok = await notifier.deleteInitiative(init.id);
+      if (ok && context.mounted) {
+        AppFeedback.showSuccess(context, 'Initiative deleted.');
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -190,13 +210,25 @@ class InitiativesScreen extends ConsumerWidget {
                         ),
                       ),
                     )
+                  else if (initiatives.isEmpty && unassigned.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(vertical: 40),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceFor(isDark),
+                        borderRadius: BorderRadius.circular(AppColors.radiusLg),
+                        border: Border.all(color: AppColors.borderFor(isDark)),
+                      ),
+                      child: AppEmptyState.noSearchResults(
+                        onClearFilters: () => notifier.setStatusFilter(null),
+                      ),
+                    )
                   else ...[
                     ...initiatives.map(
                       (init) => InitiativeTreeCard(
                         initiative: init,
                         projectKey: hierarchy.projectKey,
                         onChildStatusChanged: notifier.updateChildStatus,
-                        onDelete: () => notifier.deleteInitiative(init.id),
+                        onDelete: () => _confirmDeleteInitiative(context, init, notifier),
                       ),
                     ),
                     if (unassigned.isNotEmpty) ...[

@@ -20,6 +20,7 @@ enum InboxTab {
 
 class NotificationsState extends Equatable {
   final List<NotificationModel> items;
+  final List<NotificationModel> bellItems;
   final InboxTab activeTab;
   final int unreadCount;
   final String? selectedId;
@@ -30,6 +31,7 @@ class NotificationsState extends Equatable {
 
   const NotificationsState({
     this.items = const [],
+    this.bellItems = const [],
     this.activeTab = InboxTab.all,
     this.unreadCount = 0,
     this.selectedId,
@@ -48,6 +50,7 @@ class NotificationsState extends Equatable {
 
   NotificationsState copyWith({
     List<NotificationModel>? items,
+    List<NotificationModel>? bellItems,
     InboxTab? activeTab,
     int? unreadCount,
     String? Function()? selectedId,
@@ -58,6 +61,7 @@ class NotificationsState extends Equatable {
   }) {
     return NotificationsState(
       items: items ?? this.items,
+      bellItems: bellItems ?? this.bellItems,
       activeTab: activeTab ?? this.activeTab,
       unreadCount: unreadCount ?? this.unreadCount,
       selectedId: selectedId != null ? selectedId() : this.selectedId,
@@ -71,6 +75,7 @@ class NotificationsState extends Equatable {
   @override
   List<Object?> get props => [
         items,
+        bellItems,
         activeTab,
         unreadCount,
         selectedId,
@@ -115,6 +120,7 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
           currentSelected != null && page.items.any((n) => n.id == currentSelected);
       state = state.copyWith(
         items: page.items,
+        bellItems: targetTab == InboxTab.all ? page.items : state.bellItems,
         unreadCount: page.unreadCount,
         selectedId: () =>
             stillExists ? currentSelected : (page.items.isNotEmpty ? page.items.first.id : null),
@@ -132,6 +138,22 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
     }
   }
 
+  /// Loads active (non-archived, non-snoozed) items specifically for the topbar Bell popover
+  /// without disturbing the Inbox screen's currently selected filter tab.
+  Future<void> loadBell() async {
+    if (!_isAuthenticated) return;
+    try {
+      final page = await _repository.listNotifications(tab: 'all', pageSize: 10);
+      state = state.copyWith(
+        bellItems: page.items,
+        unreadCount: page.unreadCount,
+        hasLoaded: true,
+      );
+    } catch (_) {
+      // Non-fatal silent refresh for header bell.
+    }
+  }
+
   void selectNotification(String id) {
     state = state.copyWith(selectedId: () => id);
     final idx = state.items.indexWhere((n) => n.id == id);
@@ -146,25 +168,34 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
 
   Future<bool> toggleRead(String id, {bool? isRead}) async {
     final idx = state.items.indexWhere((n) => n.id == id);
-    if (idx == -1) return false;
+    final bellIdx = state.bellItems.indexWhere((n) => n.id == id);
+    if (idx == -1 && bellIdx == -1) return false;
     final prevState = state;
-    final target = prevState.items[idx];
+    final target = idx != -1 ? prevState.items[idx] : prevState.bellItems[bellIdx];
     final nextRead = isRead ?? !target.isRead;
     if (target.isRead == nextRead) return true;
 
     final updatedItem = target.copyWith(isRead: nextRead);
     final nextItems = List<NotificationModel>.from(prevState.items);
-    if (prevState.activeTab == InboxTab.unread && nextRead) {
-      nextItems.removeAt(idx);
-    } else {
-      nextItems[idx] = updatedItem;
+    if (idx != -1) {
+      if (prevState.activeTab == InboxTab.unread &&
+          nextRead &&
+          prevState.selectedId != id) {
+        nextItems.removeAt(idx);
+      } else {
+        nextItems[idx] = updatedItem;
+      }
     }
+    final nextBell = prevState.bellItems
+        .map((n) => n.id == id ? n.copyWith(isRead: nextRead) : n)
+        .toList();
 
     final delta = (!target.isArchived && !target.isSnoozed) ? (nextRead ? -1 : 1) : 0;
     final nextUnread = (prevState.unreadCount + delta).clamp(0, 9999);
 
     state = prevState.copyWith(
       items: nextItems,
+      bellItems: nextBell,
       unreadCount: nextUnread,
       toastError: () => null,
     );
@@ -187,6 +218,9 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
     final nextArchived = isArchived ?? !target.isArchived;
 
     final nextItems = List<NotificationModel>.from(prevState.items)..removeAt(idx);
+    final nextBell = nextArchived
+        ? prevState.bellItems.where((n) => n.id != id).toList()
+        : prevState.bellItems;
     final delta = (!target.isRead && !target.isSnoozed)
         ? (nextArchived ? -1 : 1)
         : 0;
@@ -194,6 +228,7 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
 
     state = prevState.copyWith(
       items: nextItems,
+      bellItems: nextBell,
       unreadCount: nextUnread,
       selectedId: () => nextItems.isNotEmpty ? nextItems.first.id : null,
       toastError: () => null,
@@ -215,15 +250,31 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
     final prevState = state;
     final target = prevState.items[idx];
     final clearing = until == null;
+    final wasSnoozed = target.isSnoozed;
 
-    final nextItems = List<NotificationModel>.from(prevState.items)..removeAt(idx);
-    final delta = (!target.isRead && !target.isArchived)
-        ? (clearing ? 1 : -1)
-        : 0;
+    final nextItems = List<NotificationModel>.from(prevState.items);
+    if (!clearing && prevState.activeTab == InboxTab.snoozed) {
+      nextItems[idx] = target.copyWith(snoozedUntil: until);
+    } else {
+      nextItems.removeAt(idx);
+    }
+    final nextBell = clearing
+        ? prevState.bellItems
+        : prevState.bellItems.where((n) => n.id != id).toList();
+
+    int delta = 0;
+    if (!target.isRead && !target.isArchived) {
+      if (clearing && wasSnoozed) {
+        delta = 1;
+      } else if (!clearing && !wasSnoozed) {
+        delta = -1;
+      }
+    }
     final nextUnread = (prevState.unreadCount + delta).clamp(0, 9999);
 
     state = prevState.copyWith(
       items: nextItems,
+      bellItems: nextBell,
       unreadCount: nextUnread,
       selectedId: () => nextItems.isNotEmpty ? nextItems.first.id : null,
       toastError: () => null,
@@ -244,14 +295,21 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
   }
 
   Future<bool> markAllRead() async {
-    if (state.unreadCount == 0 && state.items.every((i) => i.isRead)) return true;
+    if (state.unreadCount == 0 &&
+        state.items.every((i) => i.isRead || i.isArchived || i.isSnoozed)) {
+      return true;
+    }
     final prevState = state;
     final nextItems = prevState.activeTab == InboxTab.unread
         ? <NotificationModel>[]
-        : prevState.items.map((n) => n.copyWith(isRead: true)).toList();
+        : prevState.items
+            .map((n) => (!n.isArchived && !n.isSnoozed) ? n.copyWith(isRead: true) : n)
+            .toList();
+    final nextBell = prevState.bellItems.map((n) => n.copyWith(isRead: true)).toList();
 
     state = prevState.copyWith(
       items: nextItems,
+      bellItems: nextBell,
       unreadCount: 0,
       toastError: () => null,
     );

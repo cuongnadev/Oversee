@@ -43,10 +43,60 @@ def _require_project_permission(
     db: Session, project_id: uuid.UUID, actor: User, permission: Permission
 ) -> None:
     role = _resolve_effective_role(db, project_id, actor.id)
-    if not role or not role_has_permission(role, permission):
+    if not role:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Project not found.",
+        )
+    if not role_has_permission(role, permission):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Insufficient permissions for this project operation.",
+        )
+
+
+def _validate_initiative_owner(
+    db: Session, project_id: uuid.UUID, owner_id: uuid.UUID | None
+) -> None:
+    if owner_id is None:
+        return
+    owner = db.scalar(
+        select(User).where(User.id == owner_id, User.deleted_at.is_(None))
+    )
+    if owner is None or not owner.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Initiative owner not found or inactive.",
+        )
+    if _resolve_effective_role(db, project_id, owner_id) is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Initiative owner must belong to this project.",
+        )
+
+
+def _validate_milestone_epic(
+    db: Session, project_id: uuid.UUID, epic_id: uuid.UUID | None
+) -> None:
+    if epic_id is None:
+        return
+    epic = db.scalar(
+        select(Issue).where(Issue.id == epic_id, Issue.deleted_at.is_(None))
+    )
+    if epic is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Linked epic not found.",
+        )
+    if epic.project_id != project_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Linked epic must belong to the same project.",
+        )
+    if epic.type != IssueType.EPIC:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Linked issue must be an epic.",
         )
 
 
@@ -220,9 +270,11 @@ def create_initiative(
 ) -> Initiative:
     _get_project_or_404(db, project_id)
     _require_project_permission(db, project_id, actor, Permission.ISSUE_CREATE)
+    owner_id = data.owner_id or actor.id
+    _validate_initiative_owner(db, project_id, owner_id)
     init = Initiative(
         project_id=project_id,
-        owner_id=data.owner_id or actor.id,
+        owner_id=owner_id,
         name=data.name,
         description=data.description,
         status=data.status,
@@ -254,14 +306,20 @@ def update_initiative(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Initiative not found."
         )
+    _get_project_or_404(db, init.project_id)
     _require_project_permission(db, init.project_id, actor, Permission.ISSUE_UPDATE)
 
     updates = data.model_dump(exclude_unset=True)
+    if "owner_id" in updates:
+        _validate_initiative_owner(db, init.project_id, data.owner_id)
     for k, v in updates.items():
         setattr(init, k, v)
     db.commit()
-    db.refresh(init)
-    return init
+    return db.scalar(
+        select(Initiative)
+        .options(selectinload(Initiative.owner))
+        .where(Initiative.id == init.id)
+    )
 
 
 def delete_initiative(
@@ -278,11 +336,16 @@ def delete_initiative(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Initiative not found."
         )
+    _get_project_or_404(db, init.project_id)
     _require_project_permission(db, init.project_id, actor, Permission.ISSUE_DELETE)
     init.deleted_at = datetime.now(UTC)
-    # Detach epics cleanly
     epics = list(
-        db.scalars(select(Issue).where(Issue.initiative_id == initiative_id)).all()
+        db.scalars(
+            select(Issue).where(
+                Issue.project_id == init.project_id,
+                Issue.initiative_id == initiative_id,
+            )
+        ).all()
     )
     for epic in epics:
         epic.initiative_id = None
@@ -308,6 +371,7 @@ def create_milestone(
 ) -> Milestone:
     _get_project_or_404(db, project_id)
     _require_project_permission(db, project_id, actor, Permission.ISSUE_CREATE)
+    _validate_milestone_epic(db, project_id, data.epic_id)
     ms = Milestone(
         project_id=project_id,
         epic_id=data.epic_id,
@@ -334,8 +398,12 @@ def update_milestone(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Milestone not found."
         )
+    _get_project_or_404(db, ms.project_id)
     _require_project_permission(db, ms.project_id, actor, Permission.ISSUE_UPDATE)
-    for k, v in data.model_dump(exclude_unset=True).items():
+    updates = data.model_dump(exclude_unset=True)
+    if "epic_id" in updates:
+        _validate_milestone_epic(db, ms.project_id, data.epic_id)
+    for k, v in updates.items():
         setattr(ms, k, v)
     db.commit()
     db.refresh(ms)
@@ -352,6 +420,7 @@ def delete_milestone(db: Session, milestone_id: uuid.UUID, actor: User) -> None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Milestone not found."
         )
+    _get_project_or_404(db, ms.project_id)
     _require_project_permission(db, ms.project_id, actor, Permission.ISSUE_DELETE)
     ms.deleted_at = datetime.now(UTC)
     db.commit()

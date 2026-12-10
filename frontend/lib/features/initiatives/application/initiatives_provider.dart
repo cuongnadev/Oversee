@@ -143,10 +143,14 @@ class InitiativesNotifier extends StateNotifier<InitiativesState> {
     EpicTreeModel updateEpic(EpicTreeModel epic) {
       final idx = epic.children.indexWhere((c) => c.id == issueId);
       if (idx == -1) return epic;
+      final prevChild = epic.children[idx];
+      if (prevChild.status == newStatus) return epic;
       final nextChildren = List<ChildIssueNodeModel>.from(epic.children);
-      nextChildren[idx] = nextChildren[idx].copyWith(status: newStatus);
-      final total = nextChildren.length;
-      final done = nextChildren.where((c) => c.status == IssueStatus.done).length;
+      nextChildren[idx] = prevChild.copyWith(status: newStatus);
+      final delta = (newStatus == IssueStatus.done ? 1 : 0) -
+          (prevChild.status == IssueStatus.done ? 1 : 0);
+      final total = epic.totalIssues > 0 ? epic.totalIssues : nextChildren.length;
+      final done = (epic.completedIssues + delta).clamp(0, total);
       final pct = total > 0 ? double.parse(((done / total) * 100).toStringAsFixed(1)) : 0.0;
       return epic.copyWith(
         children: nextChildren,

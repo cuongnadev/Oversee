@@ -456,6 +456,27 @@ def create_issue(
                 detail=f"Cannot assign issue to sprint '{sprint.name}' because it is {sprint.status.value}.",
             )
 
+    # Validate initiative if provided
+    if data.initiative_id is not None:
+        from app.models.initiative import Initiative
+
+        initiative = db.scalar(
+            select(Initiative).where(
+                Initiative.id == data.initiative_id,
+                Initiative.deleted_at.is_(None),
+            )
+        )
+        if initiative is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Initiative not found.",
+            )
+        if initiative.project_id != project_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Initiative must belong to the same project.",
+            )
+
     new_issue = Issue(
         project_id=project_id,
         issue_number=issue_number,
@@ -998,6 +1019,25 @@ def update_issue(
             issue.sprint_id = None
 
     if "initiative_id" in update_dict:
+        if data.initiative_id is not None:
+            from app.models.initiative import Initiative
+
+            initiative = db.scalar(
+                select(Initiative).where(
+                    Initiative.id == data.initiative_id,
+                    Initiative.deleted_at.is_(None),
+                )
+            )
+            if initiative is None:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Initiative not found.",
+                )
+            if initiative.project_id != issue.project_id:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Initiative must belong to the same project.",
+                )
         issue.initiative_id = data.initiative_id
 
     if "estimate" in update_dict:
