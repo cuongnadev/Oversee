@@ -8,8 +8,17 @@ from app.models.base import (
     TimestampMixin,
     UUIDMixin,
 )
+from app.models.chat import (
+    ChatConversation,
+    ChatMessage,
+    ChatMessageAttachment,
+    ChatMessageReference,
+    ChatParticipant,
+)
 from app.models.document import Document
 from app.models.enums import (
+    ChatConversationType,
+    ChatReferenceType,
     InitiativeStatus,
     IssueLinkType,
     IssuePriority,
@@ -42,6 +51,13 @@ __all__ = [
     "Base",
     "BaseAuditEntity",
     "BaseEntity",
+    "ChatConversation",
+    "ChatConversationType",
+    "ChatMessage",
+    "ChatMessageAttachment",
+    "ChatMessageReference",
+    "ChatParticipant",
+    "ChatReferenceType",
     "Document",
     "Initiative",
     "InitiativeStatus",

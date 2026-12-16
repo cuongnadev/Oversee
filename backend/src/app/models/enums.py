@@ -104,6 +104,22 @@ class NotificationType(str, enum.Enum):
     COMMENTED = "commented"
     STATUS_CHANGED = "status_changed"
     SPRINT_CHANGED = "sprint_changed"
+    CHAT_MESSAGE = "chat_message"
+
+
+class ChatConversationType(str, enum.Enum):
+    """Conversation scope for in-app realtime chat."""
+
+    WORKSPACE_GROUP = "workspace_group"
+    PROJECT_GROUP = "project_group"
+    DIRECT = "direct"
+
+
+class ChatReferenceType(str, enum.Enum):
+    """Entity type cited/quoted inside a chat message."""
+
+    ISSUE = "issue"
+    DOCUMENT = "document"
 
 
 class InitiativeStatus(str, enum.Enum):
