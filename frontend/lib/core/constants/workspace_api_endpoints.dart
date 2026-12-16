@@ -21,4 +21,24 @@ class WorkspaceApiEndpoints {
       '/projects/$projectId/auto-schedule/preview';
   static String projectAutoScheduleApply(String projectId) =>
       '/projects/$projectId/auto-schedule/apply';
+
+  static String chatWorkspaceConversations(String workspaceId) =>
+      '/chat/workspaces/$workspaceId/conversations';
+  static String chatWorkspaceDirect(String workspaceId) =>
+      '/chat/workspaces/$workspaceId/direct';
+  static String chatWorkspaceCitable(String workspaceId) =>
+      '/chat/workspaces/$workspaceId/citable';
+  static String chatConversationMessages(String conversationId) =>
+      '/chat/conversations/$conversationId/messages';
+  static String chatConversationRead(String conversationId) =>
+      '/chat/conversations/$conversationId/read';
+  static String chatConversationParticipants(String conversationId) =>
+      '/chat/conversations/$conversationId/participants';
+  static String chatConversationParticipantPermission(
+    String conversationId,
+    String userId,
+  ) =>
+      '/chat/conversations/$conversationId/participants/$userId';
+  static String chatConversationImages(String conversationId) =>
+      '/chat/conversations/$conversationId/images';
 }
