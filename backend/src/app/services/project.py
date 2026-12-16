@@ -72,6 +72,11 @@ def create_project(
         role=RoleType.OWNER,
     )
     db.add(membership)
+    db.flush()
+
+    from app.services.chat import ensure_project_group_chat
+
+    ensure_project_group_chat(db, project, creator_id=user.id)
     db.commit()
     db.refresh(project)
     return project
@@ -334,6 +339,11 @@ def add_project_member(
         role=data.role,
     )
     db.add(new_member)
+    db.flush()
+
+    from app.services.chat import sync_project_chat_member
+
+    sync_project_chat_member(db, project.id, target_user.id, data.role)
     db.commit()
     db.refresh(new_member)
     new_member.user = target_user
@@ -345,12 +355,11 @@ def list_project_members(
     project_id: uuid.UUID,
 ) -> list[ProjectMember]:
     """
-    Retrieve all members of a project.
-
-    :param db: Active database session.
-    :param project_id: ID of the project.
-    :return: List of ProjectMember entities with related User data loaded.
+    Retrieve all members of a project enriched with active & completed task counts.
     """
+    from app.models.enums import IssueStatus
+    from app.models.issue import Issue
+
     get_project_by_id(db, project_id)
     stmt = (
         select(ProjectMember)
@@ -358,7 +367,32 @@ def list_project_members(
         .where(ProjectMember.project_id == project_id)
         .order_by(ProjectMember.created_at.asc())
     )
-    return list(db.scalars(stmt).all())
+    members = list(db.scalars(stmt).all())
+
+    counts_rows = db.execute(
+        select(Issue.assignee_id, Issue.status, func.count(Issue.id))
+        .where(
+            Issue.project_id == project_id,
+            Issue.deleted_at.is_(None),
+            Issue.assignee_id.is_not(None),
+        )
+        .group_by(Issue.assignee_id, Issue.status)
+    ).all()
+
+    active_by_user: dict[uuid.UUID, int] = {}
+    done_by_user: dict[uuid.UUID, int] = {}
+    for assignee_id, issue_status, cnt in counts_rows:
+        if assignee_id is None:
+            continue
+        if issue_status == IssueStatus.DONE:
+            done_by_user[assignee_id] = done_by_user.get(assignee_id, 0) + int(cnt)
+        elif issue_status != IssueStatus.CANCELED:
+            active_by_user[assignee_id] = active_by_user.get(assignee_id, 0) + int(cnt)
+
+    for m in members:
+        m.active_task_count = active_by_user.get(m.user_id, 0)
+        m.completed_task_count = done_by_user.get(m.user_id, 0)
+    return members
 
 
 def update_project_member_role(
@@ -434,6 +468,11 @@ def update_project_member_role(
 
     target_member.role = data.role
     db.add(target_member)
+    db.flush()
+
+    from app.services.chat import sync_project_chat_member
+
+    sync_project_chat_member(db, project_id, target_user_id, data.role)
     db.commit()
     db.refresh(target_member)
     return target_member
@@ -500,5 +539,8 @@ def remove_project_member(
                 detail="Cannot remove the last owner of the project.",
             )
 
+    from app.services.chat import remove_chat_member_for_project
+
+    remove_chat_member_for_project(db, project_id, target_user_id)
     db.delete(target_member)
     db.commit()

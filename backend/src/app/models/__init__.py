@@ -8,16 +8,29 @@ from app.models.base import (
     TimestampMixin,
     UUIDMixin,
 )
+from app.models.chat import (
+    ChatConversation,
+    ChatMessage,
+    ChatMessageAttachment,
+    ChatMessageReference,
+    ChatParticipant,
+)
 from app.models.document import Document
 from app.models.enums import (
+    ChatConversationType,
+    ChatReferenceType,
+    InitiativeStatus,
     IssueLinkType,
     IssuePriority,
     IssueStatus,
     IssueType,
+    MilestoneStatus,
+    NotificationType,
     Permission,
     RoleType,
     SprintStatus,
 )
+from app.models.initiative import Initiative, Milestone
 from app.models.issue import Issue
 from app.models.issue_extras import (
     IssueAttachment,
@@ -26,6 +39,7 @@ from app.models.issue_extras import (
     IssueWatcher,
 )
 from app.models.membership import ProjectMember, WorkspaceMember
+from app.models.notification import Notification, NotificationPreference
 from app.models.project import Project
 from app.models.sprint import Sprint
 from app.models.user import User
@@ -37,7 +51,16 @@ __all__ = [
     "Base",
     "BaseAuditEntity",
     "BaseEntity",
+    "ChatConversation",
+    "ChatConversationType",
+    "ChatMessage",
+    "ChatMessageAttachment",
+    "ChatMessageReference",
+    "ChatParticipant",
+    "ChatReferenceType",
     "Document",
+    "Initiative",
+    "InitiativeStatus",
     "Issue",
     "IssueAttachment",
     "IssueComment",
@@ -47,6 +70,11 @@ __all__ = [
     "IssueStatus",
     "IssueType",
     "IssueWatcher",
+    "Milestone",
+    "MilestoneStatus",
+    "Notification",
+    "NotificationPreference",
+    "NotificationType",
     "Permission",
     "Project",
     "ProjectMember",

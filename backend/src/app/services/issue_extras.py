@@ -21,6 +21,7 @@ from app.schemas.issue import (
     IssueWatchResponse,
 )
 from app.services.issue import _resolve_effective_role, log_activity
+from app.services.notification import emit_comment_and_mention_notifications
 
 
 def enrich_issue_watch_state(
@@ -91,6 +92,12 @@ def create_issue_comment(
         old_value=None,
         new_value=data.body[:120],
         db=db,
+    )
+    emit_comment_and_mention_notifications(
+        db,
+        issue=issue,
+        actor=actor,
+        comment_body=data.body,
     )
     db.commit()
 

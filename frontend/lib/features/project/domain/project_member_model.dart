@@ -9,6 +9,8 @@ class ProjectMemberModel extends Equatable {
   final String userId;
   final RoleType role;
   final UserModel? user;
+  final int activeTaskCount;
+  final int completedTaskCount;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -18,6 +20,8 @@ class ProjectMemberModel extends Equatable {
     required this.userId,
     required this.role,
     this.user,
+    this.activeTaskCount = 0,
+    this.completedTaskCount = 0,
     this.createdAt,
     this.updatedAt,
   });
@@ -29,6 +33,8 @@ class ProjectMemberModel extends Equatable {
       userId: (json['user_id'] as String?) ?? '',
       role: RoleType.fromString(json['role'] as String?),
       user: json['user'] != null ? UserModel.fromJson(json['user'] as Map<String, dynamic>) : null,
+      activeTaskCount: (json['active_task_count'] as int?) ?? 0,
+      completedTaskCount: (json['completed_task_count'] as int?) ?? 0,
       createdAt: json['created_at'] != null ? DateTime.tryParse(json['created_at'] as String) : null,
       updatedAt: json['updated_at'] != null ? DateTime.tryParse(json['updated_at'] as String) : null,
     );
@@ -41,6 +47,8 @@ class ProjectMemberModel extends Equatable {
       'user_id': userId,
       'role': role.value,
       'user': user?.toJson(),
+      'active_task_count': activeTaskCount,
+      'completed_task_count': completedTaskCount,
       'created_at': createdAt?.toIso8601String(),
       'updated_at': updatedAt?.toIso8601String(),
     };
@@ -52,6 +60,8 @@ class ProjectMemberModel extends Equatable {
     String? userId,
     RoleType? role,
     UserModel? user,
+    int? activeTaskCount,
+    int? completedTaskCount,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -61,11 +71,23 @@ class ProjectMemberModel extends Equatable {
       userId: userId ?? this.userId,
       role: role ?? this.role,
       user: user ?? this.user,
+      activeTaskCount: activeTaskCount ?? this.activeTaskCount,
+      completedTaskCount: completedTaskCount ?? this.completedTaskCount,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
 
   @override
-  List<Object?> get props => [id, projectId, userId, role, user, createdAt, updatedAt];
+  List<Object?> get props => [
+        id,
+        projectId,
+        userId,
+        role,
+        user,
+        activeTaskCount,
+        completedTaskCount,
+        createdAt,
+        updatedAt,
+      ];
 }

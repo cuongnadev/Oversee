@@ -577,6 +577,13 @@ def seed_for_user(
         if created:
             created_issues += 1
 
+    from app.services.chat import (
+        ensure_project_group_chat,
+        ensure_workspace_group_chat,
+    )
+
+    ensure_workspace_group_chat(db, workspace, sync_all_members=True)
+    ensure_project_group_chat(db, project, sync_all_members=True)
     db.commit()
 
     sprint_1_count = len(

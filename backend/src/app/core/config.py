@@ -35,6 +35,26 @@ class Settings(BaseSettings):
     ai_api_key: str | None = None
     ai_timeout_seconds: float = Field(default=60.0, ge=5.0, le=300.0)
 
+    # Cloudinary (Image-only uploads for realtime chat)
+    cloudinary_cloud_name: str | None = None
+    cloudinary_api_key: str | None = None
+    cloudinary_api_secret: str | None = None
+    cloudinary_upload_preset: str | None = None
+
+    @property
+    def cloudinary_configured(self) -> bool:
+        has_cloud = bool(self.cloudinary_cloud_name and self.cloudinary_cloud_name.strip())
+        has_signed = bool(
+            self.cloudinary_api_key
+            and self.cloudinary_api_key.strip()
+            and self.cloudinary_api_secret
+            and self.cloudinary_api_secret.strip()
+        )
+        has_preset = bool(
+            self.cloudinary_upload_preset and self.cloudinary_upload_preset.strip()
+        )
+        return has_cloud and (has_signed or has_preset)
+
     @property
     def ai_provider_host(self) -> str:
         parsed = urlparse(self.ai_base_url)

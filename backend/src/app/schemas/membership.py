@@ -42,6 +42,8 @@ class WorkspaceMemberResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     user: UserResponse | None = None
+    active_task_count: int = 0
+    completed_task_count: int = 0
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -80,5 +82,7 @@ class ProjectMemberResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     user: UserResponse | None = None
+    active_task_count: int = 0
+    completed_task_count: int = 0
 
     model_config = ConfigDict(from_attributes=True)

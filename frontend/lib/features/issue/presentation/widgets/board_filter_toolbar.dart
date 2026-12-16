@@ -5,6 +5,7 @@ import 'package:frontend/core/enums/app_enums.dart';
 import 'package:frontend/core/routing/route_names.dart';
 import 'package:frontend/core/theme/app_colors.dart';
 import 'package:frontend/core/theme/app_typography.dart';
+import 'package:frontend/features/auto_schedule/presentation/auto_schedule_dialog.dart';
 import 'package:frontend/features/issue/domain/issue_filter_state.dart';
 import 'package:frontend/features/project/domain/project_member_model.dart';
 import 'package:frontend/shared/widgets/user_avatar.dart';
@@ -31,6 +32,7 @@ class BoardFilterToolbar extends StatefulWidget {
   final String? workspaceId;
   final String? projectId;
   final String? activeView; // 'backlog' | 'board' | 'timeline' | 'calendar' | 'issues'
+  final VoidCallback? onAutoScheduleApplied;
 
   const BoardFilterToolbar({
     super.key,
@@ -44,6 +46,7 @@ class BoardFilterToolbar extends StatefulWidget {
     this.workspaceId,
     this.projectId,
     this.activeView,
+    this.onAutoScheduleApplied,
   });
 
   @override
@@ -482,6 +485,46 @@ class _BoardFilterToolbarState extends State<BoardFilterToolbar> {
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(AppColors.radiusMd),
                             ),
+                          ),
+                        ),
+                      ),
+
+                    // Auto Schedule trigger (opens Preview Changes modal)
+                    if (widget.projectId != null)
+                      SizedBox(
+                        height: 32,
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final applied = await AutoScheduleDialog.show(
+                              context,
+                              projectId: widget.projectId!,
+                            );
+                            if (applied == true) {
+                              widget.onAutoScheduleApplied?.call();
+                            }
+                          },
+                          icon: Icon(
+                            Icons.auto_fix_high_rounded,
+                            size: 14.5,
+                            color: accentColor,
+                          ),
+                          label: Text(
+                            'Auto Schedule',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: textPrimary,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: surface2Color,
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            minimumSize: const Size(0, 32),
+                            shape: RoundedRectangleBorder(
+                              borderRadius:
+                                  BorderRadius.circular(AppColors.radiusMd),
+                            ),
+                            side: BorderSide(color: borderColor),
                           ),
                         ),
                       ),

@@ -9,16 +9,23 @@ import 'package:frontend/features/auth/application/auth_state.dart';
 import 'package:frontend/features/auth/presentation/login_screen.dart';
 import 'package:frontend/features/auth/presentation/register_screen.dart';
 import 'package:frontend/features/dashboard/presentation/dashboard_screen.dart';
+import 'package:frontend/features/inbox/presentation/inbox_screen.dart';
+import 'package:frontend/features/initiatives/presentation/initiatives_screen.dart';
 import 'package:frontend/features/issue/presentation/backlog_screen.dart';
 import 'package:frontend/features/issue/presentation/calendar_screen.dart';
 import 'package:frontend/features/issue/presentation/issues_list_screen.dart';
 import 'package:frontend/features/issue/presentation/timeline_screen.dart';
+import 'package:frontend/features/members/presentation/members_screen.dart';
+import 'package:frontend/features/my_tasks/presentation/my_tasks_screen.dart';
+import 'package:frontend/features/notifications/presentation/notification_settings_screen.dart';
 import 'package:frontend/features/project/presentation/create_project_screen.dart';
 import 'package:frontend/features/project/presentation/project_feature_empty_screen.dart';
 import 'package:frontend/features/project/presentation/project_list_screen.dart';
 import 'package:frontend/features/project/presentation/project_overview_screen.dart';
 import 'package:frontend/features/project/presentation/project_settings_screen.dart';
 import 'package:frontend/features/project/presentation/widgets/project_screen_scaffold.dart';
+import 'package:frontend/features/reports/presentation/reports_screen.dart';
+import 'package:frontend/features/roadmap/presentation/roadmap_screen.dart';
 import 'package:frontend/features/sprint/presentation/kanban_board_screen.dart';
 import 'package:frontend/features/sprint/presentation/sprint_overview_screen.dart';
 import 'package:frontend/features/sprint/presentation/sprint_planning_screen.dart';
@@ -228,21 +235,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               final projectId = state.pathParameters['projectId']!;
               return _innerPage(
                 state,
-                ProjectFeatureEmptyScreen(
-                  workspaceId: workspaceId,
-                  projectId: projectId,
-                  routeKey: 'inbox',
-                  sectionEyebrow: 'Workspace',
-                  title: 'Inbox',
-                  subtitle: 'Mentions, review requests, and issue updates directed to you.',
-                  icon: Icons.inbox_outlined,
-                  emptyTitle: 'Your Inbox is Clear',
-                  emptyDescription:
-                      'You have no unread mentions, assignments, or status updates in this project yet.',
-                  primaryActionLabel: 'Open Kanban Board',
-                  primaryActionIcon: Icons.view_kanban_outlined,
-                  primaryActionPath: AppRoutes.projectBoardPath(workspaceId, projectId),
-                ),
+                InboxScreen(workspaceId: workspaceId, projectId: projectId),
               );
             },
           ),
@@ -253,21 +246,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               final projectId = state.pathParameters['projectId']!;
               return _innerPage(
                 state,
-                ProjectFeatureEmptyScreen(
-                  workspaceId: workspaceId,
-                  projectId: projectId,
-                  routeKey: 'my_tasks',
-                  sectionEyebrow: 'Workspace',
-                  title: 'My Tasks',
-                  subtitle: 'Personal queue of issues assigned to you across sprints and backlog.',
-                  icon: Icons.checklist_rounded,
-                  emptyTitle: 'No Tasks Assigned Yet',
-                  emptyDescription:
-                      'Issues assigned to you will appear here with due dates, priorities, and sprint context.',
-                  primaryActionLabel: 'Browse Backlog',
-                  primaryActionIcon: Icons.layers_outlined,
-                  primaryActionPath: AppRoutes.projectBacklogPath(workspaceId, projectId),
-                ),
+                MyTasksScreen(workspaceId: workspaceId, projectId: projectId),
               );
             },
           ),
@@ -346,21 +325,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               final projectId = state.pathParameters['projectId']!;
               return _innerPage(
                 state,
-                ProjectFeatureEmptyScreen(
-                  workspaceId: workspaceId,
-                  projectId: projectId,
-                  routeKey: 'roadmap',
-                  sectionEyebrow: 'Planning',
-                  title: 'Roadmap',
-                  subtitle: 'High-level milestones, release quarters, and strategic delivery targets.',
-                  icon: Icons.flag_outlined,
-                  emptyTitle: 'No Roadmap Milestones Yet',
-                  emptyDescription:
-                      'Plan upcoming releases and quarterly goals once roadmap milestones are configured.',
-                  primaryActionLabel: 'Go to Sprints',
-                  primaryActionIcon: Icons.timer_outlined,
-                  primaryActionPath: AppRoutes.projectSprintsPath(workspaceId, projectId),
-                ),
+                RoadmapScreen(workspaceId: workspaceId, projectId: projectId),
               );
             },
           ),
@@ -393,21 +358,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               final projectId = state.pathParameters['projectId']!;
               return _innerPage(
                 state,
-                ProjectFeatureEmptyScreen(
-                  workspaceId: workspaceId,
-                  projectId: projectId,
-                  routeKey: 'initiatives',
-                  sectionEyebrow: 'Planning',
-                  title: 'Initiatives & Epics',
-                  subtitle: 'Group cross-sprint work streams and track parent epic completion.',
-                  icon: Icons.account_tree_outlined,
-                  emptyTitle: 'No Initiatives or Epics',
-                  emptyDescription:
-                      'Create initiatives and epics to connect strategic objectives with backlog issues.',
-                  primaryActionLabel: 'View Backlog',
-                  primaryActionIcon: Icons.layers_outlined,
-                  primaryActionPath: AppRoutes.projectBacklogPath(workspaceId, projectId),
-                ),
+                InitiativesScreen(workspaceId: workspaceId, projectId: projectId),
               );
             },
           ),
@@ -442,21 +393,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               final projectId = state.pathParameters['projectId']!;
               return _innerPage(
                 state,
-                ProjectFeatureEmptyScreen(
-                  workspaceId: workspaceId,
-                  projectId: projectId,
-                  routeKey: 'reports',
-                  sectionEyebrow: 'Knowledge',
-                  title: 'Reports',
-                  subtitle: 'Velocity trends, cycle time breakdowns, and exportable sprint summaries.',
-                  icon: Icons.bar_chart_outlined,
-                  emptyTitle: 'No Saved Reports Yet',
-                  emptyDescription:
-                      'Generate custom delivery reports or inspect live burndown metrics in the Sprint Dashboard.',
-                  primaryActionLabel: 'Open Sprint Dashboard',
-                  primaryActionIcon: Icons.space_dashboard_outlined,
-                  primaryActionPath: AppRoutes.projectDashboardPath(workspaceId, projectId),
-                ),
+                ReportsScreen(workspaceId: workspaceId, projectId: projectId),
               );
             },
           ),
@@ -504,21 +441,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               final projectId = state.pathParameters['projectId']!;
               return _innerPage(
                 state,
-                ProjectFeatureEmptyScreen(
-                  workspaceId: workspaceId,
-                  projectId: projectId,
-                  routeKey: 'members',
-                  sectionEyebrow: 'Configuration',
-                  title: 'Members',
-                  subtitle: 'Project collaborators, team roles, and workspace membership permissions.',
-                  icon: Icons.people_outline_rounded,
-                  emptyTitle: 'Dedicated Members Directory',
-                  emptyDescription:
-                      'Manage project-level collaborators in Project Settings or organization roles in Workspace Settings.',
-                  primaryActionLabel: 'Open Project Settings',
-                  primaryActionIcon: Icons.tune_rounded,
-                  primaryActionPath: AppRoutes.projectSettingsPath(workspaceId, projectId),
-                ),
+                MembersScreen(workspaceId: workspaceId, projectId: projectId),
               );
             },
           ),
@@ -529,18 +452,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               final projectId = state.pathParameters['projectId']!;
               return _innerPage(
                 state,
-                ProjectFeatureEmptyScreen(
-                  workspaceId: workspaceId,
-                  projectId: projectId,
-                  routeKey: 'notifications',
-                  sectionEyebrow: 'Configuration',
-                  title: 'Notifications',
-                  subtitle: 'Configure alert channels, digest cadence, and issue event triggers.',
-                  icon: Icons.notifications_none_rounded,
-                  emptyTitle: 'No Notification Rules Yet',
-                  emptyDescription:
-                      'Customize in-app, email, and webhook alerts for sprint transitions and mentions.',
-                ),
+                NotificationSettingsScreen(workspaceId: workspaceId, projectId: projectId),
               );
             },
           ),

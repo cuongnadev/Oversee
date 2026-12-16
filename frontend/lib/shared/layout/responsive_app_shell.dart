@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/core/constants/app_constants.dart';
 import 'package:frontend/core/theme/app_colors.dart';
 import 'package:frontend/core/theme/font_scale_provider.dart';
+import 'package:frontend/features/chat/presentation/chat_overlay.dart';
 import 'package:frontend/shared/layout/app_header.dart';
 import 'package:frontend/shared/layout/desktop_sidebar.dart';
 import 'package:frontend/shared/layout/mobile_nav.dart';
@@ -49,65 +50,33 @@ class _ResponsiveAppShellState extends ConsumerState<ResponsiveAppShell> {
     final Color bgColor = isDark ? AppColors.bgDark : AppColors.bgLight;
     final fontScale = ref.watch(fontScaleProvider);
 
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        final double width = constraints.maxWidth;
-        final bool isMobile = width < AppConstants.mobileBreakpoint;
-        final bool isTablet = width >= AppConstants.mobileBreakpoint && width < AppConstants.tabletBreakpoint;
-        final scaledBody = _scaledContent(context, fontScale.effectiveContentScale);
+    return Stack(
+      children: [
+        LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            final double width = constraints.maxWidth;
+            final bool isMobile = width < AppConstants.mobileBreakpoint;
+            final bool isTablet = width >= AppConstants.mobileBreakpoint && width < AppConstants.tabletBreakpoint;
+            final scaledBody = _scaledContent(context, fontScale.effectiveContentScale);
 
-        // Mobile Layout (< 600px)
-        if (isMobile) {
-          return Scaffold(
-            key: _scaffoldKey,
-            backgroundColor: bgColor,
-            drawer: MobileAppDrawer(
-              workspaceId: widget.workspaceId,
-              projectId: widget.projectId,
-              currentRoute: widget.currentRoute,
-            ),
-            body: SafeArea(
-              child: Column(
-                children: [
-                  AppHeader(
-                    workspaceId: widget.workspaceId,
-                    projectId: widget.projectId,
-                    currentViewTitle: widget.title,
-                    onMenuToggle: () => _scaffoldKey.currentState?.openDrawer(),
-                  ),
-                  Expanded(
-                    child: scaledBody,
-                  ),
-                ],
-              ),
-            ),
-            bottomNavigationBar: MobileBottomNav(
-              workspaceId: widget.workspaceId,
-              projectId: widget.projectId,
-              currentRoute: widget.currentRoute,
-              onOpenMore: () => _scaffoldKey.currentState?.openDrawer(),
-            ),
-          );
-        }
-
-        // Tablet Layout (600px - 1024px)
-        if (isTablet) {
-          return Scaffold(
-            backgroundColor: bgColor,
-            body: Row(
-              children: [
-                TabletNavRail(
+            // Mobile Layout (< 600px)
+            if (isMobile) {
+              return Scaffold(
+                key: _scaffoldKey,
+                backgroundColor: bgColor,
+                drawer: MobileAppDrawer(
                   workspaceId: widget.workspaceId,
                   projectId: widget.projectId,
                   currentRoute: widget.currentRoute,
                 ),
-                Expanded(
+                body: SafeArea(
                   child: Column(
                     children: [
                       AppHeader(
                         workspaceId: widget.workspaceId,
                         projectId: widget.projectId,
                         currentViewTitle: widget.title,
+                        onMenuToggle: () => _scaffoldKey.currentState?.openDrawer(),
                       ),
                       Expanded(
                         child: scaledBody,
@@ -115,39 +84,80 @@ class _ResponsiveAppShellState extends ConsumerState<ResponsiveAppShell> {
                     ],
                   ),
                 ),
-              ],
-            ),
-          );
-        }
+                bottomNavigationBar: MobileBottomNav(
+                  workspaceId: widget.workspaceId,
+                  projectId: widget.projectId,
+                  currentRoute: widget.currentRoute,
+                  onOpenMore: () => _scaffoldKey.currentState?.openDrawer(),
+                ),
+              );
+            }
 
-        // Desktop / Wide Web Layout (> 1024px)
-        return Scaffold(
-          backgroundColor: bgColor,
-          body: Row(
-            children: [
-              DesktopSidebar(
-                workspaceId: widget.workspaceId,
-                projectId: widget.projectId,
-                currentRoute: widget.currentRoute,
-              ),
-              Expanded(
-                child: Column(
+            // Tablet Layout (600px - 1024px)
+            if (isTablet) {
+              return Scaffold(
+                backgroundColor: bgColor,
+                body: Row(
                   children: [
-                    AppHeader(
+                    TabletNavRail(
                       workspaceId: widget.workspaceId,
                       projectId: widget.projectId,
-                      currentViewTitle: widget.title,
+                      currentRoute: widget.currentRoute,
                     ),
                     Expanded(
-                      child: scaledBody,
+                      child: Column(
+                        children: [
+                          AppHeader(
+                            workspaceId: widget.workspaceId,
+                            projectId: widget.projectId,
+                            currentViewTitle: widget.title,
+                          ),
+                          Expanded(
+                            child: scaledBody,
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
+              );
+            }
+
+            // Desktop / Wide Web Layout (> 1024px)
+            return Scaffold(
+              backgroundColor: bgColor,
+              body: Row(
+                children: [
+                  DesktopSidebar(
+                    workspaceId: widget.workspaceId,
+                    projectId: widget.projectId,
+                    currentRoute: widget.currentRoute,
+                  ),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        AppHeader(
+                          workspaceId: widget.workspaceId,
+                          projectId: widget.projectId,
+                          currentViewTitle: widget.title,
+                        ),
+                        Expanded(
+                          child: scaledBody,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-            ],
+            );
+          },
+        ),
+        if (widget.workspaceId.isNotEmpty)
+          ChatOverlay(
+            workspaceId: widget.workspaceId,
+            projectId: widget.projectId,
           ),
-        );
-      },
+      ],
     );
   }
 }

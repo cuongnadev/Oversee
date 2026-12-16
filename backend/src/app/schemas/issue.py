@@ -78,6 +78,7 @@ class IssueCreate(IssueBase):
     assignee_id: uuid.UUID | None = None
     parent_id: uuid.UUID | None = None
     sprint_id: uuid.UUID | None = None
+    initiative_id: uuid.UUID | None = None
 
 
 class IssueUpdate(BaseModel):
@@ -95,6 +96,7 @@ class IssueUpdate(BaseModel):
     assignee_id: uuid.UUID | None = None
     parent_id: uuid.UUID | None = None
     sprint_id: uuid.UUID | None = None
+    initiative_id: uuid.UUID | None = None
     backlog_rank: float | None = None
     start_date: datetime | None = None
     end_date: datetime | None = None
@@ -252,12 +254,16 @@ class IssueResponse(IssueBase):
 
     id: uuid.UUID
     project_id: uuid.UUID
+    project_key: str | None = None
+    project_name: str | None = None
     issue_number: int
     reporter_id: uuid.UUID
     assignee_id: uuid.UUID | None = None
     parent_id: uuid.UUID | None = None
     sprint_id: uuid.UUID | None = None
+    initiative_id: uuid.UUID | None = None
     is_backlog: bool = True
+    completed_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
     deleted_at: datetime | None = None

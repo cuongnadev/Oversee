@@ -8,6 +8,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.models.base import Base
 from app.models.enums import IssuePriority, IssueStatus, IssueType
+from app.models.initiative import Initiative
 from app.models.issue import Issue
 from app.models.project import Project
 from app.models.sprint import Sprint
@@ -32,6 +33,7 @@ def db_session():
         Workspace.__table__,
         Project.__table__,
         Sprint.__table__,
+        Initiative.__table__,
         Issue.__table__,
     ]
     Base.metadata.create_all(engine, tables=tables)
