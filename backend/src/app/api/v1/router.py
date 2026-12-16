@@ -4,6 +4,7 @@ from app.api.v1.endpoints import (
     ai,
     auth,
     auto_schedule,
+    chat,
     documents,
     health,
     issues,
@@ -24,6 +25,7 @@ api_router.include_router(users.router, prefix="/users", tags=["users"])
 api_router.include_router(
     notifications.router, prefix="/notifications", tags=["notifications"]
 )
+api_router.include_router(chat.router, prefix="/chat", tags=["chat"])
 api_router.include_router(workspaces.router, prefix="/workspaces", tags=["workspaces"])
 api_router.include_router(projects.router, prefix="/projects", tags=["projects"])
 api_router.include_router(reports.router, prefix="/projects", tags=["reports"])
