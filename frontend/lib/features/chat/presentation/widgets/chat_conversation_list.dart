@@ -48,7 +48,7 @@ class ChatConversationList extends StatelessWidget {
     }
 
     if (conversations.isEmpty) {
-      return const Padding(
+      return const SingleChildScrollView(
         padding: EdgeInsets.all(16),
         child: AppEmptyState(
           icon: Icons.chat_bubble_outline_rounded,

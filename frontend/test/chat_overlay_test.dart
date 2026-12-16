@@ -464,5 +464,90 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets(
+      'renders cleanly as a sibling of Scaffold (no outer Material) even with empty conversations',
+      (tester) async {
+        const size = Size(1280, 900);
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
+        final emptyRepo = _TestChatRepository(
+          conversations: const [],
+          messagesByConversation: const {},
+          participantsByConversation: const {},
+        );
+
+        // Mirrors ResponsiveAppShell: ChatOverlay sits in Stack beside Scaffold
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              chatRepositoryProvider.overrideWithValue(emptyRepo),
+              chatSocketClientProvider.overrideWithValue(_TestChatSocketClient()),
+              secureStorageServiceProvider.overrideWithValue(_InMemorySecureStorage()),
+              authNotifierProvider
+                  .overrideWith((ref) => _FakeAuthNotifier(ownerUser)),
+            ],
+            child: const MaterialApp(
+              home: Stack(
+                children: [
+                  Scaffold(body: Center(child: Text('App Body'))),
+                  ChatOverlay(workspaceId: 'ws-1', projectId: 'proj-1'),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('chat_floating_trigger')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('chat_floating_panel')), findsOneWidget);
+        expect(find.text('No Conversations Yet'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'renders active thread TextField and Side Sheet cleanly as a sibling of Scaffold (no outer Material)',
+      (tester) async {
+        const size = Size(1280, 900);
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
+        final repo = createSampleRepo(canSend: true, canManagePermissions: true);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              chatRepositoryProvider.overrideWithValue(repo),
+              chatSocketClientProvider.overrideWithValue(_TestChatSocketClient()),
+              secureStorageServiceProvider.overrideWithValue(_InMemorySecureStorage()),
+              authNotifierProvider
+                  .overrideWith((ref) => _FakeAuthNotifier(ownerUser)),
+            ],
+            child: const MaterialApp(
+              home: Stack(
+                children: [
+                  Scaffold(body: Center(child: Text('App Body'))),
+                  ChatOverlay(workspaceId: 'ws-1', projectId: 'proj-1'),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('chat_floating_trigger')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('chat_floating_panel')), findsOneWidget);
+        expect(find.byType(TextField), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

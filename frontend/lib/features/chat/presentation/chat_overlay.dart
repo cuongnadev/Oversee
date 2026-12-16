@@ -11,6 +11,7 @@ import 'package:frontend/features/chat/presentation/widgets/chat_conversation_li
 import 'package:frontend/features/chat/presentation/widgets/chat_permissions_drawer.dart';
 import 'package:frontend/features/chat/presentation/widgets/chat_thread_view.dart';
 import 'package:frontend/shared/widgets/app_dialog.dart';
+import 'package:frontend/shared/widgets/app_error_state.dart';
 
 /// Global in-app realtime Chat overlay mounted inside ResponsiveAppShell:
 /// - Draggable bottom-right trigger with live unread badge
@@ -364,11 +365,14 @@ class _ChatOverlayState extends ConsumerState<ChatOverlay> {
             ),
           ],
         ),
-        child: _buildSinglePaneContent(
-          state: state,
-          notifier: notifier,
-          currentUserId: currentUserId,
-          allowModeToggle: true,
+        child: Material(
+          type: MaterialType.transparency,
+          child: _buildSinglePaneContent(
+            state: state,
+            notifier: notifier,
+            currentUserId: currentUserId,
+            allowModeToggle: true,
+          ),
         ),
       ),
     );
@@ -404,78 +408,94 @@ class _ChatOverlayState extends ConsumerState<ChatOverlay> {
             ),
           ],
         ),
-        child: Row(
-          children: [
-            // Left conversation list pane
-            Container(
-              width: 240,
-              decoration: BoxDecoration(
-                border: Border(right: BorderSide(color: border)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 14, 12, 12),
-                    child: Text(
-                      'Team Chat',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimaryFor(isDark),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Row(
+            children: [
+              // Left conversation list pane
+              Container(
+                width: 240,
+                decoration: BoxDecoration(
+                  border: Border(right: BorderSide(color: border)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 14, 12, 12),
+                      child: Text(
+                        'Team Chat',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimaryFor(isDark),
+                        ),
                       ),
                     ),
-                  ),
-                  Divider(height: 1, color: AppColors.borderSoftFor(isDark)),
-                  Expanded(
-                    child: ChatConversationList(
-                      conversations: state.conversations,
-                      activeConversationId: state.activeConversationId,
-                      isLoading: state.isLoadingConversations,
-                      onSelect: (conv) {
-                        setState(() => _showPermissions = false);
-                        notifier.selectConversation(conv.id, markAsRead: true);
-                      },
+                    Divider(height: 1, color: AppColors.borderSoftFor(isDark)),
+                    Expanded(
+                      child: state.errorMessage != null && state.conversations.isEmpty
+                          ? SingleChildScrollView(
+                              padding: const EdgeInsets.all(12),
+                              child: AppErrorView(
+                                error: state.errorMessage,
+                                onRetry: () => notifier.loadConversations(
+                                  preferredProjectId: widget.projectId,
+                                ),
+                              ),
+                            )
+                          : ChatConversationList(
+                              conversations: state.conversations,
+                              activeConversationId: state.activeConversationId,
+                              isLoading: state.isLoadingConversations,
+                              onSelect: (conv) {
+                                setState(() => _showPermissions = false);
+                                notifier.selectConversation(
+                                  conv.id,
+                                  markAsRead: true,
+                                );
+                              },
+                            ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
 
-            // Right active thread / permissions pane
-            Expanded(
-              child: _showPermissions && state.activeConversation != null
-                  ? ChatPermissionsDrawer(
-                      conversation: state.activeConversation!,
-                      participants: state.activeParticipants,
-                      currentUserId: currentUserId,
-                      onClose: () => setState(() => _showPermissions = false),
-                      onToggleCanSend: (uid, canSend) =>
-                          notifier.toggleMemberSendPermission(
-                        uid,
-                        canSend: canSend,
+              // Right active thread / permissions pane
+              Expanded(
+                child: _showPermissions && state.activeConversation != null
+                    ? ChatPermissionsDrawer(
+                        conversation: state.activeConversation!,
+                        participants: state.activeParticipants,
+                        currentUserId: currentUserId,
+                        onClose: () => setState(() => _showPermissions = false),
+                        onToggleCanSend: (uid, canSend) =>
+                            notifier.toggleMemberSendPermission(
+                          uid,
+                          canSend: canSend,
+                        ),
+                        onStartDirectMessage: (uid) {
+                          setState(() => _showPermissions = false);
+                          notifier.startDirectChat(uid);
+                        },
+                      )
+                    : ChatThreadView(
+                        chatState: state,
+                        notifier: notifier,
+                        currentUserId: currentUserId,
+                        activeProjectId: widget.projectId,
+                        onOpenPermissions: () =>
+                            setState(() => _showPermissions = true),
+                        onToggleDisplayMode: notifier.toggleDisplayMode,
+                        onClose: () {
+                          setState(() => _showPermissions = false);
+                          notifier.closeChat();
+                        },
+                        onOpenReference: _openReference,
                       ),
-                      onStartDirectMessage: (uid) {
-                        setState(() => _showPermissions = false);
-                        notifier.startDirectChat(uid);
-                      },
-                    )
-                  : ChatThreadView(
-                      chatState: state,
-                      notifier: notifier,
-                      currentUserId: currentUserId,
-                      activeProjectId: widget.projectId,
-                      onOpenPermissions: () =>
-                          setState(() => _showPermissions = true),
-                      onToggleDisplayMode: notifier.toggleDisplayMode,
-                      onClose: () {
-                        setState(() => _showPermissions = false);
-                        notifier.closeChat();
-                      },
-                      onOpenReference: _openReference,
-                    ),
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -511,31 +531,34 @@ class _ChatOverlayState extends ConsumerState<ChatOverlay> {
               top: BorderSide(color: AppColors.borderFor(isDark)),
             ),
           ),
-          child: SafeArea(
-            top: false,
-            child: Column(
-              children: [
-                // Mobile drag handle
-                Padding(
-                  padding: const EdgeInsets.only(top: 8, bottom: 4),
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: AppColors.borderFor(isDark),
-                      borderRadius: BorderRadius.circular(2),
+          child: Material(
+            type: MaterialType.transparency,
+            child: SafeArea(
+              top: false,
+              child: Column(
+                children: [
+                  // Mobile drag handle
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8, bottom: 4),
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppColors.borderFor(isDark),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
                     ),
                   ),
-                ),
-                Expanded(
-                  child: _buildSinglePaneContent(
-                    state: state,
-                    notifier: notifier,
-                    currentUserId: currentUserId,
-                    allowModeToggle: false,
+                  Expanded(
+                    child: _buildSinglePaneContent(
+                      state: state,
+                      notifier: notifier,
+                      currentUserId: currentUserId,
+                      allowModeToggle: false,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -617,15 +640,25 @@ class _ChatOverlayState extends ConsumerState<ChatOverlay> {
           ),
           Divider(height: 1, color: AppColors.borderSoftFor(isDark)),
           Expanded(
-            child: ChatConversationList(
-              conversations: state.conversations,
-              activeConversationId: state.activeConversationId,
-              isLoading: state.isLoadingConversations,
-              onSelect: (conv) {
-                setState(() => _showConversationList = false);
-                notifier.selectConversation(conv.id, markAsRead: true);
-              },
-            ),
+            child: state.errorMessage != null && state.conversations.isEmpty
+                ? SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: AppErrorView(
+                      error: state.errorMessage,
+                      onRetry: () => notifier.loadConversations(
+                        preferredProjectId: widget.projectId,
+                      ),
+                    ),
+                  )
+                : ChatConversationList(
+                    conversations: state.conversations,
+                    activeConversationId: state.activeConversationId,
+                    isLoading: state.isLoadingConversations,
+                    onSelect: (conv) {
+                      setState(() => _showConversationList = false);
+                      notifier.selectConversation(conv.id, markAsRead: true);
+                    },
+                  ),
           ),
         ],
       );
