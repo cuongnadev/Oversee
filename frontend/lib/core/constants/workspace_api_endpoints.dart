@@ -17,4 +17,8 @@ class WorkspaceApiEndpoints {
   static String milestoneById(String milestoneId) => '/milestones/$milestoneId';
   static String projectRoadmap(String projectId) => '/projects/$projectId/roadmap';
   static String projectReports(String projectId) => '/projects/$projectId/reports';
+  static String projectAutoSchedulePreview(String projectId) =>
+      '/projects/$projectId/auto-schedule/preview';
+  static String projectAutoScheduleApply(String projectId) =>
+      '/projects/$projectId/auto-schedule/apply';
 }
