@@ -549,5 +549,69 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets(
+      'paints floating trigger underneath Side Sheet and animates message items on entrance',
+      (tester) async {
+        const size = Size(1280, 900);
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
+        final repo = createSampleRepo(canSend: true, canManagePermissions: true);
+        await tester.pumpWidget(
+          buildHarness(repo: repo, currentUser: ownerUser, viewportSize: size),
+        );
+        await tester.pumpAndSettle();
+
+        // Open Floating Panel -> message bubble animates in via TweenAnimationBuilder
+        await tester.tap(find.byKey(const Key('chat_floating_trigger')));
+        await tester.pump();
+        expect(
+          find.byKey(const Key('chat_message_entrance_msg-1')),
+          findsOneWidget,
+        );
+        await tester.pumpAndSettle();
+
+        // Switch to Side Sheet -> verify trigger is painted BEFORE (under) Side Sheet in Stack
+        await tester.tap(find.byTooltip('Switch to Side Sheet'));
+        await tester.pumpAndSettle();
+
+        final overlayStack = tester.widget<Stack>(
+          find.descendant(
+            of: find.byType(ChatOverlay),
+            matching: find.byType(Stack),
+          ).first,
+        );
+
+        int triggerIndex = -1;
+        int sheetIndex = -1;
+        for (var i = 0; i < overlayStack.children.length; i++) {
+          final childFinder = find.byWidget(overlayStack.children[i]);
+          if (find
+              .descendant(
+                of: childFinder,
+                matching: find.byKey(const Key('chat_floating_trigger')),
+              )
+              .evaluate()
+              .isNotEmpty) {
+            triggerIndex = i;
+          }
+          if (find
+              .descendant(
+                of: childFinder,
+                matching: find.byKey(const Key('chat_side_sheet')),
+              )
+              .evaluate()
+              .isNotEmpty) {
+            sheetIndex = i;
+          }
+        }
+
+        expect(sheetIndex, greaterThanOrEqualTo(0));
+        expect(triggerIndex, greaterThanOrEqualTo(0));
+        expect(triggerIndex, lessThan(sheetIndex));
+      },
+    );
   });
 }

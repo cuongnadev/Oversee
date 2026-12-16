@@ -123,50 +123,6 @@ class _ChatOverlayState extends ConsumerState<ChatOverlay> {
 
         return Stack(
           children: [
-            // Backdrop scrim when Side Sheet or Mobile Sheet is open
-            if (state.isOpen &&
-                (isMobile || state.displayMode == ChatDisplayMode.sheet))
-              Positioned.fill(
-                child: GestureDetector(
-                  onTap: () {
-                    setState(() => _showPermissions = false);
-                    notifier.closeChat();
-                  },
-                  child: Container(
-                    color: Colors.black.withValues(alpha: isDark ? 0.52 : 0.32),
-                  ),
-                ),
-              ),
-
-            // Open Chat Surface: Mobile Bottom Sheet / Desktop Floating / Desktop Side Sheet
-            if (state.isOpen) ...[
-              if (isMobile)
-                _buildMobileSheet(
-                  context,
-                  bounds: bounds,
-                  state: state,
-                  notifier: notifier,
-                  currentUserId: currentUserId,
-                  isDark: isDark,
-                )
-              else if (state.displayMode == ChatDisplayMode.sheet)
-                _buildDesktopSideSheet(
-                  bounds: bounds,
-                  state: state,
-                  notifier: notifier,
-                  currentUserId: currentUserId,
-                  isDark: isDark,
-                )
-              else
-                _buildDesktopFloatingPanel(
-                  bounds: bounds,
-                  state: state,
-                  notifier: notifier,
-                  currentUserId: currentUserId,
-                  isDark: isDark,
-                ),
-            ],
-
             // Incoming notification pill when chat is closed
             if (!state.isOpen && state.lastIncomingBanner != null)
               Positioned(
@@ -234,7 +190,7 @@ class _ChatOverlayState extends ConsumerState<ChatOverlay> {
                 ),
               ),
 
-            // Fixed Draggable Chat Trigger (hidden while mobile sheet covers screen)
+            // Fixed Draggable Chat Trigger (painted beneath open sheet/panel surfaces)
             if (!state.isOpen || !isMobile)
               Positioned(
                 left: pos.dx,
@@ -254,7 +210,9 @@ class _ChatOverlayState extends ConsumerState<ChatOverlay> {
                     });
                   },
                   child: Tooltip(
-                    message: state.isOpen ? 'Close Chat' : 'Open Team Chat (drag to move)',
+                    message: state.isOpen
+                        ? 'Close Chat'
+                        : 'Open Team Chat (drag to move)',
                     child: Material(
                       key: const Key('chat_floating_trigger'),
                       color: AppColors.accentSolidFor(isDark),
@@ -326,6 +284,50 @@ class _ChatOverlayState extends ConsumerState<ChatOverlay> {
                   ),
                 ),
               ),
+
+            // Backdrop scrim when Side Sheet or Mobile Sheet is open (above trigger)
+            if (state.isOpen &&
+                (isMobile || state.displayMode == ChatDisplayMode.sheet))
+              Positioned.fill(
+                child: GestureDetector(
+                  onTap: () {
+                    setState(() => _showPermissions = false);
+                    notifier.closeChat();
+                  },
+                  child: Container(
+                    color: Colors.black.withValues(alpha: isDark ? 0.52 : 0.32),
+                  ),
+                ),
+              ),
+
+            // Open Chat Surface: Mobile Bottom Sheet / Desktop Floating / Desktop Side Sheet (topmost)
+            if (state.isOpen) ...[
+              if (isMobile)
+                _buildMobileSheet(
+                  context,
+                  bounds: bounds,
+                  state: state,
+                  notifier: notifier,
+                  currentUserId: currentUserId,
+                  isDark: isDark,
+                )
+              else if (state.displayMode == ChatDisplayMode.sheet)
+                _buildDesktopSideSheet(
+                  bounds: bounds,
+                  state: state,
+                  notifier: notifier,
+                  currentUserId: currentUserId,
+                  isDark: isDark,
+                )
+              else
+                _buildDesktopFloatingPanel(
+                  bounds: bounds,
+                  state: state,
+                  notifier: notifier,
+                  currentUserId: currentUserId,
+                  isDark: isDark,
+                ),
+            ],
           ],
         );
       },

@@ -291,6 +291,7 @@ class _ChatThreadViewState extends State<ChatThreadView> {
                           itemBuilder: (context, index) {
                             final msg = state.activeMessages[index];
                             return ChatMessageBubble(
+                              key: ValueKey(msg.id),
                               message: msg,
                               isMine: msg.senderId == widget.currentUserId,
                               onReply: () => widget.notifier.setReplyingTo(msg),

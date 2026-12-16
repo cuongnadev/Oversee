@@ -80,7 +80,7 @@ class ChatMessageBubble extends StatelessWidget {
     final bubbleBorder =
         isMine ? accent.withValues(alpha: 0.32) : border;
 
-    return Padding(
+    final content = Padding(
       padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 12),
       child: Row(
         mainAxisAlignment:
@@ -400,6 +400,27 @@ class ChatMessageBubble extends StatelessWidget {
           ),
         ],
       ),
+    );
+
+    return TweenAnimationBuilder<double>(
+      key: Key('chat_message_entrance_${message.id}'),
+      tween: Tween<double>(begin: 0.0, end: 1.0),
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      child: content,
+      builder: (context, value, child) {
+        return Opacity(
+          opacity: value.clamp(0.0, 1.0),
+          child: Transform.translate(
+            offset: Offset(0, (1 - value) * 12),
+            child: Transform.scale(
+              scale: 0.96 + (value * 0.04),
+              alignment: isMine ? Alignment.bottomRight : Alignment.bottomLeft,
+              child: child,
+            ),
+          ),
+        );
+      },
     );
   }
 }
