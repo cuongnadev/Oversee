@@ -55,6 +55,11 @@ def create_workspace(
         role=RoleType.OWNER,
     )
     db.add(membership)
+    db.flush()
+
+    from app.services.chat import ensure_workspace_group_chat
+
+    ensure_workspace_group_chat(db, workspace, creator_id=user.id)
     db.commit()
     db.refresh(workspace)
     return workspace
@@ -249,6 +254,11 @@ def add_workspace_member(
         role=data.role,
     )
     db.add(member)
+    db.flush()
+
+    from app.services.chat import sync_workspace_chat_member
+
+    sync_workspace_chat_member(db, workspace_id, target_user.id, data.role)
     db.commit()
     db.refresh(member)
     member.user = target_user
@@ -380,6 +390,11 @@ def update_workspace_member_role(
 
     target_member.role = data.role
     db.add(target_member)
+    db.flush()
+
+    from app.services.chat import sync_workspace_chat_member
+
+    sync_workspace_chat_member(db, workspace_id, target_user_id, data.role)
     db.commit()
     db.refresh(target_member)
     return target_member
@@ -465,5 +480,8 @@ def remove_workspace_member(
         )
     )
 
+    from app.services.chat import remove_chat_member_for_workspace
+
+    remove_chat_member_for_workspace(db, workspace_id, target_user_id)
     db.delete(target_member)
     db.commit()

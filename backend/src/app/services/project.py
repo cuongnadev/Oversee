@@ -72,6 +72,11 @@ def create_project(
         role=RoleType.OWNER,
     )
     db.add(membership)
+    db.flush()
+
+    from app.services.chat import ensure_project_group_chat
+
+    ensure_project_group_chat(db, project, creator_id=user.id)
     db.commit()
     db.refresh(project)
     return project
@@ -334,6 +339,11 @@ def add_project_member(
         role=data.role,
     )
     db.add(new_member)
+    db.flush()
+
+    from app.services.chat import sync_project_chat_member
+
+    sync_project_chat_member(db, project.id, target_user.id, data.role)
     db.commit()
     db.refresh(new_member)
     new_member.user = target_user
@@ -458,6 +468,11 @@ def update_project_member_role(
 
     target_member.role = data.role
     db.add(target_member)
+    db.flush()
+
+    from app.services.chat import sync_project_chat_member
+
+    sync_project_chat_member(db, project_id, target_user_id, data.role)
     db.commit()
     db.refresh(target_member)
     return target_member
@@ -524,5 +539,8 @@ def remove_project_member(
                 detail="Cannot remove the last owner of the project.",
             )
 
+    from app.services.chat import remove_chat_member_for_project
+
+    remove_chat_member_for_project(db, project_id, target_user_id)
     db.delete(target_member)
     db.commit()
