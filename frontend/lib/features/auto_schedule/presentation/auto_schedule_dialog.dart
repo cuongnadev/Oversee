@@ -30,7 +30,7 @@ class AutoScheduleDialog extends ConsumerStatefulWidget {
   }) {
     return showAnimatedDialog<bool>(
       context: context,
-      barrierDismissible: true,
+      barrierDismissible: false,
       builder: (_) => AutoScheduleDialog(projectId: projectId),
     );
   }
@@ -139,8 +139,10 @@ class _AutoScheduleDialogState extends ConsumerState<AutoScheduleDialog> {
     final textSecondary = AppColors.textSecondaryFor(isDark);
     final textMuted = AppColors.textMutedFor(isDark);
 
-    return Dialog(
-      backgroundColor: Colors.transparent,
+    return PopScope(
+      canPop: !state.isApplying,
+      child: Dialog(
+        backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 860, maxHeight: 680),
@@ -295,7 +297,9 @@ class _AutoScheduleDialogState extends ConsumerState<AutoScheduleDialog> {
               Divider(height: 1, color: borderSoft),
 
               // Circular dependency warning banner
-              if (!state.isLoading && state.circularDependencies.isNotEmpty)
+              if (!state.isLoading &&
+                  state.errorMessage == null &&
+                  state.circularDependencies.isNotEmpty)
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(
@@ -390,8 +394,10 @@ class _AutoScheduleDialogState extends ConsumerState<AutoScheduleDialog> {
                       child: Text(
                         state.isLoading
                             ? 'Calculating schedule...'
-                            : '${state.changes.length} ${state.changes.length == 1 ? 'task' : 'tasks'} will be updated'
-                                '${(state.preview?.skippedCount ?? 0) > 0 ? ' · ${state.preview!.skippedCount} skipped' : ''}',
+                            : state.errorMessage != null
+                                ? 'Unable to preview schedule.'
+                                : '${state.changes.length} ${state.changes.length == 1 ? 'task' : 'tasks'} will be updated'
+                                    '${(state.preview?.skippedCount ?? 0) > 0 ? ' · ${state.preview!.skippedCount} skipped' : ''}',
                         style: TextStyle(fontSize: 12, color: textSecondary),
                       ),
                     ),
@@ -410,6 +416,7 @@ class _AutoScheduleDialogState extends ConsumerState<AutoScheduleDialog> {
                       isLoading: state.isApplying,
                       onPressed: (state.isLoading ||
                               state.isApplying ||
+                              state.errorMessage != null ||
                               state.changes.isEmpty)
                           ? null
                           : () => _handleApply(context, notifier),
@@ -421,6 +428,7 @@ class _AutoScheduleDialogState extends ConsumerState<AutoScheduleDialog> {
           ),
         ),
       ),
+      ),
     );
   }
 
@@ -431,7 +439,7 @@ class _AutoScheduleDialogState extends ConsumerState<AutoScheduleDialog> {
     required bool isDark,
   }) {
     if (state.isLoading) {
-      return Padding(
+      return SingleChildScrollView(
         padding: const EdgeInsets.all(22),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -521,7 +529,7 @@ class _AutoScheduleDialogState extends ConsumerState<AutoScheduleDialog> {
           child: ListView.separated(
             shrinkWrap: true,
             itemCount: state.changes.length,
-            separatorBuilder: (_, __) => Divider(height: 1, color: borderSoft),
+            separatorBuilder: (_, _) => Divider(height: 1, color: borderSoft),
             itemBuilder: (context, index) {
               final item = state.changes[index];
               final priorityColor = item.priority.colorFor(brightness);
@@ -567,13 +575,17 @@ class _AutoScheduleDialogState extends ConsumerState<AutoScheduleDialog> {
                                 const SizedBox(height: 2),
                                 Row(
                                   children: [
-                                    Text(
-                                      item.issueKey,
-                                      style: AppTypography.mono(
-                                        isDark,
-                                        fontSize: 10.5,
-                                        color: textMuted,
-                                        fontWeight: FontWeight.w600,
+                                    Flexible(
+                                      child: Text(
+                                        item.issueKey,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTypography.mono(
+                                          isDark,
+                                          fontSize: 10.5,
+                                          color: textMuted,
+                                          fontWeight: FontWeight.w600,
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(width: 6),
@@ -607,7 +619,8 @@ class _AutoScheduleDialogState extends ConsumerState<AutoScheduleDialog> {
                             style: TextStyle(
                               fontSize: 11.5,
                               color: textMuted,
-                              decoration: item.oldStartDate != null
+                              decoration: (item.oldStartDate != null ||
+                                      item.oldEndDate != null)
                                   ? TextDecoration.lineThrough
                                   : null,
                             ),

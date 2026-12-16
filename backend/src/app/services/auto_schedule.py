@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.permissions import role_has_permission
+from app.models.activity import Activity
 from app.models.enums import (
     IssueLinkType,
     IssuePriority,
@@ -30,7 +31,7 @@ from app.schemas.auto_schedule import (
     AutoSchedulePreviewResponse,
     CircularDependencyItem,
 )
-from app.services.issue import _resolve_effective_role, log_activity
+from app.services.issue import _resolve_effective_role
 
 DEFAULT_ESTIMATED_HOURS = 4.0
 DEFAULT_DAILY_CAPACITY_HOURS = 8.0
@@ -118,6 +119,12 @@ def _to_utc_midnight(day: date) -> datetime:
     return datetime(day.year, day.month, day.day, tzinfo=UTC)
 
 
+def _to_utc_date(dt: datetime) -> date:
+    if dt.tzinfo is not None:
+        return dt.astimezone(UTC).date()
+    return dt.date()
+
+
 def _effective_hours(estimate: float | None, default_hours: float) -> float:
     if estimate is not None and estimate > 0:
         return float(estimate)
@@ -151,8 +158,8 @@ def _reserve_fixed_task_capacity(
     """Reserve working-day hours for an already-scheduled incomplete task."""
     if task.start_date is None or task.end_date is None:
         return
-    start_d = task.start_date.date()
-    end_d = task.end_date.date()
+    start_d = _to_utc_date(task.start_date)
+    end_d = _to_utc_date(task.end_date)
     if end_d < start_d:
         return
 
@@ -324,7 +331,7 @@ def compute_auto_schedule(
         elif prereq_id in fixed_incomplete:
             fixed_end = fixed_incomplete[prereq_id].end_date
             if fixed_end is not None:
-                after_fixed = next_workday(fixed_end.date() + timedelta(days=1))
+                after_fixed = next_workday(_to_utc_date(fixed_end) + timedelta(days=1))
                 if after_fixed > earliest_start[dep_id]:
                     earliest_start[dep_id] = after_fixed
         # Terminal (DONE/CANCELED) prerequisites do not block eligible tasks.
@@ -389,8 +396,8 @@ def compute_auto_schedule(
         new_start_dt = _to_utc_midnight(new_start_d)
         new_end_dt = _to_utc_midnight(new_end_d)
 
-        old_start_d = task.start_date.date() if task.start_date is not None else None
-        old_end_d = task.end_date.date() if task.end_date is not None else None
+        old_start_d = _to_utc_date(task.start_date) if task.start_date is not None else None
+        old_end_d = _to_utc_date(task.end_date) if task.end_date is not None else None
         if old_start_d != new_start_d or old_end_d != new_end_d:
             changes.append(
                 ScheduledChange(
@@ -475,7 +482,7 @@ def _resolve_default_anchor_date(
         .order_by(Sprint.start_date.asc(), Sprint.created_at.asc())
     )
     if active_sprint is not None and active_sprint.start_date is not None:
-        sprint_start = active_sprint.start_date.date()
+        sprint_start = _to_utc_date(active_sprint.start_date)
         if sprint_start >= today:
             return sprint_start
     return today
@@ -618,27 +625,37 @@ def apply_project_auto_schedule(
             detail="One or more issues were not found in this project.",
         )
 
+    terminal_ids = [
+        issue.id for issue in issues if issue.status in _TERMINAL_STATUSES
+    ]
+    if terminal_ids:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Cannot modify schedule dates of DONE or CANCELED issues.",
+        )
+
     updated_ids: list[uuid.UUID] = []
     for item in request.items:
         issue = issues_by_id[item.issue_id]
         old_range = (
-            f"{issue.start_date.date().isoformat() if issue.start_date else 'none'}"
-            f" -> {issue.end_date.date().isoformat() if issue.end_date else 'none'}"
+            f"{_to_utc_date(issue.start_date).isoformat() if issue.start_date else 'none'}"
+            f" -> {_to_utc_date(issue.end_date).isoformat() if issue.end_date else 'none'}"
         )
         new_range = (
-            f"{item.start_date.date().isoformat()}"
-            f" -> {item.end_date.date().isoformat()}"
+            f"{_to_utc_date(item.start_date).isoformat()}"
+            f" -> {_to_utc_date(item.end_date).isoformat()}"
         )
         issue.start_date = item.start_date
         issue.end_date = item.end_date
         updated_ids.append(issue.id)
-        log_activity(
-            issue_id=issue.id,
-            actor_id=actor.id,
-            action="schedule_updated",
-            old_value=old_range,
-            new_value=new_range,
-            db=db,
+        db.add(
+            Activity(
+                issue_id=issue.id,
+                actor_id=actor.id,
+                action="schedule_updated",
+                old_value=old_range,
+                new_value=new_range,
+            )
         )
 
     db.commit()

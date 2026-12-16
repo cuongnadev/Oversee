@@ -190,12 +190,59 @@ void main() {
       expect(notifier.state.isApplying, isFalse);
 
       // Error case
-      repo.onApply = (_, __) async =>
+      repo.onApply = (_, _) async =>
           throw const AppException(message: 'Permission denied', statusCode: 403);
       final failed = await notifier.applySchedule();
       expect(failed, isFalse);
       expect(notifier.state.applyErrorMessage, 'Permission denied');
       expect(notifier.state.isApplying, isFalse);
+    });
+
+    test('clears stale preview and blocks apply when reload fails', () async {
+      final repo = _FakeAutoScheduleRepository();
+      var shouldFail = false;
+      repo.onPreview = (projectId, mode, startDate) {
+        if (shouldFail) {
+          throw const AppException(message: 'Network timeout');
+        }
+        return AutoSchedulePreviewResult(
+          mode: mode,
+          anchorDate: DateTime.utc(2026, 12, 21),
+          skippedCount: 0,
+          changes: [
+            AutoScheduleChange(
+              issueId: 'i-1',
+              issueKey: 'OVS-1',
+              title: 'Task 1',
+              priority: IssuePriority.urgent,
+              estimatedHours: 4.0,
+              assigneeId: null,
+              assigneeName: null,
+              oldStartDate: null,
+              oldEndDate: null,
+              newStartDate: DateTime.utc(2026, 12, 21),
+              newEndDate: DateTime.utc(2026, 12, 21),
+            ),
+          ],
+          circularDependencies: const [],
+        );
+      };
+
+      final notifier = AutoScheduleNotifier(
+        projectId: 'proj-1',
+        repository: repo,
+      );
+      await notifier.loadPreview();
+      expect(notifier.state.changes, hasLength(1));
+
+      shouldFail = true;
+      await notifier.setMode(AutoScheduleMode.rescheduleIncomplete);
+
+      expect(notifier.state.errorMessage, 'Network timeout');
+      expect(notifier.state.preview, isNull);
+      expect(notifier.state.changes, isEmpty);
+      expect(await notifier.applySchedule(), isFalse);
+      expect(repo.applyCalls, 0);
     });
   });
 }

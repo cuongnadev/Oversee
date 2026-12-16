@@ -81,6 +81,7 @@ class AutoScheduleNotifier extends StateNotifier<AutoScheduleState> {
   Future<void> loadPreview() async {
     final token = ++_requestToken;
     state = state.copyWith(
+      preview: () => null,
       isLoading: true,
       errorMessage: () => null,
       applyErrorMessage: () => null,
@@ -102,6 +103,7 @@ class AutoScheduleNotifier extends StateNotifier<AutoScheduleState> {
       if (!mounted || token != _requestToken) return;
       final msg = e is AppException ? e.message : e.toString();
       state = state.copyWith(
+        preview: () => null,
         isLoading: false,
         errorMessage: () => msg,
       );
@@ -123,7 +125,10 @@ class AutoScheduleNotifier extends StateNotifier<AutoScheduleState> {
 
   Future<bool> applySchedule() async {
     final items = state.changes;
-    if (items.isEmpty || state.isApplying) {
+    if (items.isEmpty ||
+        state.isLoading ||
+        state.isApplying ||
+        state.errorMessage != null) {
       return false;
     }
 

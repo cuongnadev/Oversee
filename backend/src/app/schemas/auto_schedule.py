@@ -1,9 +1,9 @@
 import enum
 import uuid
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.models.enums import IssuePriority
 
@@ -69,6 +69,13 @@ class AutoScheduleApplyItem(BaseModel):
     issue_id: uuid.UUID
     start_date: datetime
     end_date: datetime
+
+    @field_validator("start_date", "end_date", mode="after")
+    @classmethod
+    def ensure_utc(cls, value: datetime) -> datetime:
+        if value.tzinfo is None:
+            return value.replace(tzinfo=UTC)
+        return value.astimezone(UTC)
 
     @model_validator(mode="after")
     def validate_dates(self) -> Self:

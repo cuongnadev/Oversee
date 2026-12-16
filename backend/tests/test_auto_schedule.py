@@ -712,3 +712,77 @@ class TestAutoScheduleAPI:
             headers=_auth(owner),
         )
         assert bad_dates.status_code == 422
+
+    def test_apply_rejects_terminal_status_issues_and_handles_mixed_timezones(
+        self, api_client, db_session, schedule_env
+    ) -> None:
+        proj = schedule_env["project"]
+        owner = schedule_env["owner"]
+        i1 = schedule_env["i1"]
+
+        done_issue = Issue(
+            project_id=proj.id,
+            issue_number=99,
+            title="Already Completed",
+            priority=IssuePriority.MEDIUM,
+            status=IssueStatus.DONE,
+            reporter_id=owner.id,
+        )
+        db_session.add(done_issue)
+        db_session.commit()
+
+        # Applying to a DONE issue must return 422 and leave i1 untouched
+        term_resp = api_client.post(
+            f"/api/v1/projects/{proj.id}/auto-schedule/apply",
+            json={
+                "items": [
+                    {
+                        "issue_id": str(i1.id),
+                        "start_date": "2026-12-21T00:00:00Z",
+                        "end_date": "2026-12-21T00:00:00Z",
+                    },
+                    {
+                        "issue_id": str(done_issue.id),
+                        "start_date": "2026-12-21T00:00:00Z",
+                        "end_date": "2026-12-21T00:00:00Z",
+                    },
+                ]
+            },
+            headers=_auth(owner),
+        )
+        assert term_resp.status_code == 422
+        db_session.expire_all()
+        assert db_session.get(Issue, i1.id).start_date is None
+        assert db_session.get(Issue, done_issue.id).start_date is None
+
+        # Mixed naive start_date + aware end_date must normalize cleanly (200, not 500)
+        mixed_ok = api_client.post(
+            f"/api/v1/projects/{proj.id}/auto-schedule/apply",
+            json={
+                "items": [
+                    {
+                        "issue_id": str(i1.id),
+                        "start_date": "2026-12-21T00:00:00",
+                        "end_date": "2026-12-22T00:00:00Z",
+                    }
+                ]
+            },
+            headers=_auth(owner),
+        )
+        assert mixed_ok.status_code == 200, mixed_ok.text
+
+        # Mixed naive/aware where end < start must return 422 (not 500 TypeError)
+        mixed_bad = api_client.post(
+            f"/api/v1/projects/{proj.id}/auto-schedule/apply",
+            json={
+                "items": [
+                    {
+                        "issue_id": str(i1.id),
+                        "start_date": "2026-12-23T00:00:00",
+                        "end_date": "2026-12-21T00:00:00Z",
+                    }
+                ]
+            },
+            headers=_auth(owner),
+        )
+        assert mixed_bad.status_code == 422

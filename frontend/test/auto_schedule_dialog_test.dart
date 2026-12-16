@@ -26,7 +26,7 @@ class _TestAutoScheduleRepository implements AutoScheduleRepository {
   final List<AutoScheduleMode> modesRequested = [];
   int applyCalls = 0;
 
-  _TestAutoScheduleRepository({required this.onPreview, this.onApply});
+  _TestAutoScheduleRepository({required this.onPreview});
 
   @override
   Future<AutoSchedulePreviewResult> previewSchedule(
@@ -126,7 +126,7 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
 
         final repo = _TestAutoScheduleRepository(
-          onPreview: (_, mode, __) async => _samplePreview(
+          onPreview: (_, mode, _) async => _samplePreview(
             mode: mode,
             warnings: const [
               CircularDependencyWarningModel(
@@ -165,7 +165,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
 
       final repo = _TestAutoScheduleRepository(
-        onPreview: (_, mode, __) async {
+        onPreview: (_, mode, _) async {
           if (mode == AutoScheduleMode.rescheduleIncomplete) {
             return _samplePreview(
               mode: mode,
@@ -217,7 +217,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
 
       final repo = _TestAutoScheduleRepository(
-        onPreview: (_, mode, __) async => _samplePreview(
+        onPreview: (_, mode, _) async => _samplePreview(
           mode: mode,
           changes: const [],
         ),
@@ -245,7 +245,7 @@ void main() {
 
       var attempts = 0;
       final repo = _TestAutoScheduleRepository(
-        onPreview: (_, mode, __) async {
+        onPreview: (_, mode, _) async {
           attempts += 1;
           if (attempts == 1) {
             throw const AppException(message: 'Failed to compute schedule');
@@ -277,7 +277,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
 
       final repo = _TestAutoScheduleRepository(
-        onPreview: (_, mode, __) async => _samplePreview(mode: mode),
+        onPreview: (_, mode, _) async => _samplePreview(mode: mode),
       );
       bool? dialogResult;
 
@@ -310,6 +310,53 @@ void main() {
       expect(dialogResult, isTrue);
       expect(find.byType(AutoScheduleDialog), findsNothing);
     });
+
+    testWidgets(
+      'disables Apply Schedule and hides stale warning when mode switch fails',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
+        final repo = _TestAutoScheduleRepository(
+          onPreview: (_, mode, _) async {
+            if (mode == AutoScheduleMode.rescheduleIncomplete) {
+              throw const AppException(message: 'Server error on reschedule');
+            }
+            return _samplePreview(
+              mode: mode,
+              warnings: const [
+                CircularDependencyWarningModel(
+                  issueIds: ['issue-1', 'issue-2'],
+                  issueKeys: ['OVS-1', 'OVS-2'],
+                  message: 'Circular dependency detected (OVS-1 -> OVS-2).',
+                ),
+              ],
+            );
+          },
+        );
+
+        await tester.pumpWidget(
+          wrapDialog(
+            repo: repo,
+            child: const AutoScheduleDialog(projectId: 'proj-1'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('Circular dependency detected'), findsOneWidget);
+
+        await tester.tap(find.text('Reschedule all incomplete'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(AppErrorView), findsOneWidget);
+        expect(find.textContaining('Circular dependency detected'), findsNothing);
+
+        await tester.tap(find.text('Apply Schedule'));
+        await tester.pumpAndSettle();
+        expect(repo.applyCalls, 0);
+      },
+    );
   });
 
   group('BoardFilterToolbar Auto Schedule Button', () {
@@ -320,7 +367,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
 
       final repo = _TestAutoScheduleRepository(
-        onPreview: (_, mode, __) async => _samplePreview(mode: mode),
+        onPreview: (_, mode, _) async => _samplePreview(mode: mode),
       );
 
       await tester.pumpWidget(
