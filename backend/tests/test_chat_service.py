@@ -16,10 +16,8 @@ from app.models import (
     Issue,
     Notification,
     NotificationType,
-    Project,
     RoleType,
     User,
-    Workspace,
 )
 from app.schemas.chat import ChatMessageCreate, ChatReferenceInput
 from app.schemas.membership import (
@@ -131,7 +129,7 @@ class TestCloudinaryUpload:
             for k in sorted(("folder", "timestamp", "upload_preset"))
         )
         expected_sig = hashlib.sha1(
-            f"{params_to_sign}test-secret".encode("utf-8")
+            f"{params_to_sign}test-secret".encode()
         ).hexdigest()
         assert sent_data["signature"] == expected_sig
 

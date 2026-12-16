@@ -8,7 +8,7 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 /// Injectable realtime WebSocket client interface for chat events.
 abstract class ChatSocketClient {
   Stream<Map<String, dynamic>> get events;
-  Future<void> connect(String token);
+  Future<void> connect(Future<String?> Function() tokenProvider);
   void disconnect();
   void dispose();
 }
@@ -27,7 +27,7 @@ class WebSocketChatClient implements ChatSocketClient {
   StreamSubscription<dynamic>? _subscription;
   Timer? _reconnectTimer;
   Timer? _pingTimer;
-  String? _lastToken;
+  Future<String?> Function()? _tokenProvider;
   int _retryAttempt = 0;
   bool _disposed = false;
   bool _manualDisconnect = false;
@@ -49,10 +49,14 @@ class WebSocketChatClient implements ChatSocketClient {
   }
 
   @override
-  Future<void> connect(String token) async {
-    if (_disposed || token.trim().isEmpty) return;
+  Future<void> connect(Future<String?> Function() tokenProvider) async {
+    if (_disposed) return;
     _manualDisconnect = false;
-    _lastToken = token;
+    _tokenProvider = tokenProvider;
+    final token = await tokenProvider();
+    if (_disposed || _manualDisconnect || token == null || token.trim().isEmpty) {
+      return;
+    }
     _cleanupChannel();
 
     try {
@@ -92,14 +96,14 @@ class WebSocketChatClient implements ChatSocketClient {
   }
 
   void _scheduleReconnect() {
-    if (_disposed || _manualDisconnect || _lastToken == null) return;
+    if (_disposed || _manualDisconnect || _tokenProvider == null) return;
     _cleanupChannel();
     _retryAttempt = (_retryAttempt + 1).clamp(1, 5);
     final delaySeconds = 1 << (_retryAttempt - 1);
     _reconnectTimer?.cancel();
     _reconnectTimer = Timer(Duration(seconds: delaySeconds), () {
-      if (!_disposed && !_manualDisconnect && _lastToken != null) {
-        connect(_lastToken!);
+      if (!_disposed && !_manualDisconnect && _tokenProvider != null) {
+        connect(_tokenProvider!);
       }
     });
   }

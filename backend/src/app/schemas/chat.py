@@ -1,10 +1,17 @@
 import uuid
 from datetime import datetime
 from typing import Self
+from urllib.parse import urlparse
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.core.config import get_settings
 from app.models.enums import ChatConversationType, ChatReferenceType, RoleType
+from app.services.cloudinary_upload import MAX_CHAT_IMAGE_BYTES
+
+_ALLOWED_ATTACHMENT_MIMES: frozenset[str] = frozenset(
+    {"image/png", "image/jpeg", "image/jpg", "image/webp", "image/gif"}
+)
 
 
 class ChatUserSummary(BaseModel):
@@ -23,9 +30,43 @@ class ChatAttachmentInput(BaseModel):
     url: str = Field(min_length=1, max_length=2048)
     public_id: str = Field(min_length=1, max_length=255)
     mime_type: str = Field(min_length=1, max_length=100)
-    file_size: int = Field(ge=1)
+    file_size: int = Field(ge=1, le=MAX_CHAT_IMAGE_BYTES)
     width: int | None = None
     height: int | None = None
+
+    @field_validator("mime_type")
+    @classmethod
+    def validate_mime_type(cls, value: str) -> str:
+        normalized = value.split(";")[0].strip().lower()
+        if normalized not in _ALLOWED_ATTACHMENT_MIMES:
+            raise ValueError("Only PNG, JPEG, WebP, and GIF image MIME types are allowed.")
+        return normalized
+
+    @field_validator("public_id")
+    @classmethod
+    def validate_public_id(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned.startswith("oversee/chat/") or ".." in cleaned:
+            raise ValueError("Attachment public_id must belong to the oversee/chat/ folder.")
+        return cleaned
+
+    @field_validator("url")
+    @classmethod
+    def validate_cloudinary_url(cls, value: str) -> str:
+        cleaned = value.strip()
+        parsed = urlparse(cleaned)
+        if parsed.scheme != "https" or parsed.hostname != "res.cloudinary.com":
+            raise ValueError("Attachment URL must be a valid HTTPS Cloudinary URL.")
+        if parsed.username or parsed.password:
+            raise ValueError("Attachment URL must not include embedded credentials.")
+        cfg = get_settings()
+        if cfg.cloudinary_cloud_name and cfg.cloudinary_cloud_name.strip():
+            expected_prefix = f"/{cfg.cloudinary_cloud_name.strip()}/image/upload/"
+            if not parsed.path.startswith(expected_prefix):
+                raise ValueError("Attachment URL does not match configured Cloudinary account.")
+        elif "/image/upload/" not in parsed.path:
+            raise ValueError("Attachment URL must point to a Cloudinary image resource.")
+        return cleaned
 
 
 class ChatAttachmentResponse(BaseModel):

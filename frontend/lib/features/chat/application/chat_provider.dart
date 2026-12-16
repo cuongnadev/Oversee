@@ -161,9 +161,8 @@ class ChatNotifier extends StateNotifier<ChatState> {
     if (_initialized && state.conversations.isNotEmpty) return;
     _initialized = true;
     await loadConversations(preferredProjectId: preferredProjectId);
-    final token = await _readToken();
-    if (mounted && token != null && token.isNotEmpty) {
-      await _socketClient.connect(token);
+    if (mounted) {
+      await _socketClient.connect(_readToken);
     }
   }
 
@@ -504,6 +503,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
     final isViewingNow = state.isOpen && state.activeConversationId == convId;
     final shouldIncrementUnread =
         !alreadyExists && !fromSelfRest && isFromOther && !isViewingNow;
+    final convKnown = state.conversations.any((c) => c.id == convId);
 
     final updatedConvs = [
       for (final c in state.conversations)
@@ -529,7 +529,10 @@ class ChatNotifier extends StateNotifier<ChatState> {
       lastIncomingBanner: () => banner,
     );
 
-    if (!fromSelfRest && isFromOther && isViewingNow) {
+    if (!convKnown && !fromSelfRest) {
+      // A peer created a brand-new 1-1 DM; refresh conversation list to surface it.
+      unawaited(loadConversations());
+    } else if (!fromSelfRest && isFromOther && isViewingNow) {
       _markReadQuietly(convId);
     }
   }
@@ -579,12 +582,12 @@ final AutoDisposeStateNotifierProviderFamily<ChatNotifier, ChatState, String>
     final repo = ref.watch(chatRepositoryProvider);
     final socket = ref.watch(chatSocketClientProvider);
     final storage = ref.watch(secureStorageServiceProvider);
-    final auth = ref.watch(authNotifierProvider);
+    final userId = ref.watch(authNotifierProvider.select((s) => s.user?.id));
     return ChatNotifier(
       workspaceId: workspaceId,
       repository: repo,
       socketClient: socket,
-      currentUserId: auth.user?.id,
+      currentUserId: userId,
       readToken: () => storage.getAccessToken(),
     );
   },

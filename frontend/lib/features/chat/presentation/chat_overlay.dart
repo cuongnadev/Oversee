@@ -94,10 +94,25 @@ class _ChatOverlayState extends ConsumerState<ChatOverlay> {
   Widget build(BuildContext context) {
     if (widget.workspaceId.isEmpty) return const SizedBox.shrink();
 
+    ref.listen<String?>(
+      authNotifierProvider.select((s) => s.user?.id),
+      (prev, next) {
+        if (prev != next && next != null && widget.workspaceId.isNotEmpty) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            ref.read(chatProvider(widget.workspaceId).notifier).initialize(
+                  preferredProjectId: widget.projectId,
+                );
+          });
+        }
+      },
+    );
+
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final state = ref.watch(chatProvider(widget.workspaceId));
     final notifier = ref.read(chatProvider(widget.workspaceId).notifier);
-    final currentUserId = ref.watch(authNotifierProvider).user?.id;
+    final currentUserId =
+        ref.watch(authNotifierProvider.select((s) => s.user?.id));
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -323,8 +338,10 @@ class _ChatOverlayState extends ConsumerState<ChatOverlay> {
     required String? currentUserId,
     required bool isDark,
   }) {
-    final width = 390.0.clamp(300.0, bounds.width - 32);
-    final height = (bounds.height - 116).clamp(340.0, 560.0);
+    final maxWidth = (bounds.width - 32).clamp(240.0, 390.0);
+    final availableHeight = (bounds.height - 108).clamp(180.0, 560.0);
+    final width = maxWidth;
+    final height = availableHeight;
 
     return Positioned(
       right: 18,
@@ -473,7 +490,8 @@ class _ChatOverlayState extends ConsumerState<ChatOverlay> {
     required bool isDark,
   }) {
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
-    final sheetHeight = (bounds.height * 0.92).clamp(320.0, bounds.height);
+    final maxAllowedHeight = (bounds.height - keyboardInset).clamp(160.0, bounds.height);
+    final sheetHeight = (bounds.height * 0.92).clamp(160.0, maxAllowedHeight);
 
     return Positioned(
       left: 0,
@@ -484,7 +502,7 @@ class _ChatOverlayState extends ConsumerState<ChatOverlay> {
         padding: EdgeInsets.only(bottom: keyboardInset),
         child: Container(
           key: const Key('chat_mobile_sheet'),
-          height: (sheetHeight - keyboardInset).clamp(240.0, sheetHeight),
+          height: sheetHeight,
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: AppColors.surfaceFor(isDark),

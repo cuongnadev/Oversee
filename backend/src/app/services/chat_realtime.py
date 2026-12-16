@@ -37,7 +37,7 @@ class ChatConnectionManager:
             for ws in list(self._connections.get(uid, ())):
                 try:
                     await ws.send_json(payload)
-                except Exception:
+                except (RuntimeError, OSError):
                     stale.append((uid, ws))
         for uid, ws in stale:
             self.disconnect(uid, ws)

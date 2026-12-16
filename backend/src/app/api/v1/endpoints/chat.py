@@ -1,3 +1,5 @@
+import inspect
+import logging
 import uuid
 from typing import Annotated
 
@@ -13,6 +15,7 @@ from fastapi import (
 )
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import get_current_user
 from app.core.security import (
@@ -21,7 +24,7 @@ from app.core.security import (
     TokenInvalidError,
     decode_token,
 )
-from app.db.session import get_db
+from app.db.session import SessionLocal, get_db
 from app.models.user import User
 from app.schemas.chat import (
     ChatAttachmentResponse,
@@ -52,15 +55,53 @@ from app.services.cloudinary_upload import (
 )
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
+
+
+def _verify_active_ws_user(websocket: WebSocket, user_id: uuid.UUID) -> bool:
+    """Verify user exists and is active using a short-lived DB session released before WS loop."""
+    override = websocket.app.dependency_overrides.get(get_db)
+    if override is not None:
+        result = override()
+        if inspect.isgenerator(result):
+            try:
+                session = next(result)
+                user = session.scalar(
+                    select(User).where(
+                        User.id == user_id,
+                        User.deleted_at.is_(None),
+                        User.is_active.is_(True),
+                    )
+                )
+                return user is not None
+            finally:
+                result.close()
+        user = result.scalar(
+            select(User).where(
+                User.id == user_id,
+                User.deleted_at.is_(None),
+                User.is_active.is_(True),
+            )
+        )
+        return user is not None
+
+    with SessionLocal() as session:
+        user = session.scalar(
+            select(User).where(
+                User.id == user_id,
+                User.deleted_at.is_(None),
+                User.is_active.is_(True),
+            )
+        )
+        return user is not None
 
 
 @router.websocket("/ws")
 async def chat_websocket_endpoint(
     websocket: WebSocket,
-    db: Annotated[Session, Depends(get_db)],
     token: str | None = Query(default=None),
 ) -> None:
-    """Authenticate JWT and stream realtime chat events to the connected user."""
+    """Authenticate JWT with a short-lived DB check and stream realtime chat events."""
     raw_token = token
     if not raw_token:
         auth_header = websocket.headers.get("authorization", "")
@@ -82,14 +123,12 @@ async def chat_websocket_endpoint(
         await websocket.close(code=4401)
         return
 
-    user = db.scalar(
-        select(User).where(User.id == user_id, User.deleted_at.is_(None))
-    )
-    if user is None:
+    is_valid_user = await run_in_threadpool(_verify_active_ws_user, websocket, user_id)
+    if not is_valid_user:
         await websocket.close(code=4401)
         return
 
-    await chat_ws_manager.connect(user.id, websocket)
+    await chat_ws_manager.connect(user_id, websocket)
     try:
         while True:
             incoming = await websocket.receive_json()
@@ -97,10 +136,10 @@ async def chat_websocket_endpoint(
                 await websocket.send_json({"event": "pong"})
     except WebSocketDisconnect:
         pass
-    except Exception:
-        pass
+    except RuntimeError as exc:
+        logger.debug("WebSocket closed unexpectedly for user %s: %s", user_id, exc)
     finally:
-        chat_ws_manager.disconnect(user.id, websocket)
+        chat_ws_manager.disconnect(user_id, websocket)
 
 
 @router.get(
@@ -144,8 +183,8 @@ def list_messages_endpoint(
     conversation_id: uuid.UUID,
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_db)],
-    limit: int = Query(default=50, ge=1, le=100),
-    before_id: uuid.UUID | None = Query(default=None),
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    before_id: Annotated[uuid.UUID | None, Query()] = None,
 ) -> ChatMessagePageResponse:
     return list_conversation_messages(
         db, conversation_id, current_user, limit=limit, before_id=before_id
@@ -254,11 +293,12 @@ async def upload_chat_image_endpoint(
     conversation_id: uuid.UUID,
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_db)],
-    file: UploadFile = File(...),
+    file: Annotated[UploadFile, File(...)],
 ) -> ChatAttachmentResponse:
     verify_can_send_in_conversation(db, conversation_id, current_user)
     raw_bytes = await file.read(MAX_CHAT_IMAGE_BYTES + 1)
-    uploaded = upload_chat_image_to_cloudinary(
+    uploaded = await run_in_threadpool(
+        upload_chat_image_to_cloudinary,
         file_bytes=raw_bytes,
         file_name=file.filename or "image.png",
         content_type=file.content_type,
@@ -284,9 +324,9 @@ def search_citable_endpoint(
     workspace_id: uuid.UUID,
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_db)],
-    project_id: uuid.UUID | None = Query(default=None),
-    q: str | None = Query(default=None),
-    limit: int = Query(default=20, ge=1, le=50),
+    project_id: Annotated[uuid.UUID | None, Query()] = None,
+    q: Annotated[str | None, Query()] = None,
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
 ) -> list[CitableItemResponse]:
     return search_citable_entities(
         db,

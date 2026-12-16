@@ -22,7 +22,7 @@ class _TestChatSocketClient implements ChatSocketClient {
   Stream<Map<String, dynamic>> get events => _controller.stream;
 
   @override
-  Future<void> connect(String token) async {}
+  Future<void> connect(Future<String?> Function() tokenProvider) async {}
 
   @override
   void disconnect() {}
@@ -37,7 +37,7 @@ class _TestChatRepository implements ChatRepository {
   List<ChatConversationModel> conversations;
   Map<String, List<ChatMessageModel>> messagesByConversation;
   Map<String, List<ChatParticipantModel>> participantsByConversation;
-  List<CitableItemModel> citables;
+  List<CitableItemModel> citables = const [];
   int permissionUpdates = 0;
   bool? lastUpdatedCanSend;
 
@@ -45,7 +45,6 @@ class _TestChatRepository implements ChatRepository {
     required this.conversations,
     required this.messagesByConversation,
     required this.participantsByConversation,
-    this.citables = const [],
   });
 
   @override
@@ -223,12 +222,12 @@ void main() {
     );
   }
 
-  final ownerUser = UserModel(
+  const ownerUser = UserModel(
     id: 'user-owner',
     email: 'owner@example.com',
     fullName: 'Alice Owner',
   );
-  final memberUser = UserModel(
+  const memberUser = UserModel(
     id: 'user-member',
     email: 'member@example.com',
     fullName: 'Bob Member',

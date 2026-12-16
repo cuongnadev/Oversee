@@ -8,7 +8,8 @@ enum NotificationEventType {
   mentioned('mentioned', 'Mentioned', Icons.alternate_email_rounded),
   commented('commented', 'Commented', Icons.chat_bubble_outline_rounded),
   statusChanged('status_changed', 'Status Changed', Icons.sync_alt_rounded),
-  sprintChanged('sprint_changed', 'Sprint Changed', Icons.bolt_rounded);
+  sprintChanged('sprint_changed', 'Sprint Changed', Icons.bolt_rounded),
+  chatMessage('chat_message', 'Chat', Icons.forum_outlined);
 
   final String value;
   final String label;

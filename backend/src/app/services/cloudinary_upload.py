@@ -53,7 +53,7 @@ def _build_cloudinary_signature(params: dict[str, str], api_secret: str) -> str:
     serialized = "&".join(
         f"{key}={params[key]}" for key in sorted(params.keys()) if params[key]
     )
-    return hashlib.sha1(f"{serialized}{api_secret}".encode("utf-8")).hexdigest()
+    return hashlib.sha1(f"{serialized}{api_secret}".encode()).hexdigest()
 
 
 def upload_chat_image_to_cloudinary(

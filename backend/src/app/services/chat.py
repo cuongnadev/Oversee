@@ -309,8 +309,38 @@ def sync_workspace_chat_member(
                 can_send=default_can_send_for_role(role),
             )
         )
-    elif role in _LEADER_ROLES:
-        participant.can_send = True
+    else:
+        participant.can_send = default_can_send_for_role(role)
+
+    # When a workspace leader is demoted to MEMBER/VIEWER, remove inherited project
+    # group access where they have no explicit ProjectMember row, or resync can_send.
+    if role not in _LEADER_ROLES:
+        proj_convs = list(
+            db.scalars(
+                select(ChatConversation).where(
+                    ChatConversation.workspace_id == workspace_id,
+                    ChatConversation.type == ChatConversationType.PROJECT_GROUP,
+                    ChatConversation.project_id.is_not(None),
+                )
+            ).all()
+        )
+        for pconv in proj_convs:
+            pm = db.scalar(
+                select(ProjectMember).where(
+                    ProjectMember.project_id == pconv.project_id,
+                    ProjectMember.user_id == user_id,
+                )
+            )
+            p_part = db.scalar(
+                select(ChatParticipant).where(
+                    ChatParticipant.conversation_id == pconv.id,
+                    ChatParticipant.user_id == user_id,
+                )
+            )
+            if pm is None and p_part is not None:
+                db.delete(p_part)
+            elif pm is not None and p_part is not None:
+                p_part.can_send = default_can_send_for_role(pm.role)
     db.flush()
 
 
@@ -344,8 +374,8 @@ def sync_project_chat_member(
                 can_send=default_can_send_for_role(role),
             )
         )
-    elif role in _LEADER_ROLES:
-        participant.can_send = True
+    else:
+        participant.can_send = default_can_send_for_role(role)
     db.flush()
 
 
@@ -354,17 +384,11 @@ def remove_chat_member_for_workspace(
     workspace_id: uuid.UUID,
     user_id: uuid.UUID,
 ) -> None:
-    """Remove a user from all attached group chats within a workspace."""
+    """Remove a user from all conversations (group and 1-1 direct) within a workspace."""
     conv_ids = list(
         db.scalars(
             select(ChatConversation.id).where(
                 ChatConversation.workspace_id == workspace_id,
-                ChatConversation.type.in_(
-                    [
-                        ChatConversationType.WORKSPACE_GROUP,
-                        ChatConversationType.PROJECT_GROUP,
-                    ]
-                ),
             )
         ).all()
     )
@@ -446,6 +470,40 @@ def _require_conversation_participant(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found."
         )
+
+    workspace = db.scalar(
+        select(Workspace).where(
+            Workspace.id == conv.workspace_id,
+            Workspace.deleted_at.is_(None),
+        )
+    )
+    ws_member = (
+        db.scalar(
+            select(WorkspaceMember).where(
+                WorkspaceMember.workspace_id == conv.workspace_id,
+                WorkspaceMember.user_id == user_id,
+            )
+        )
+        if workspace is not None
+        else None
+    )
+    if workspace is None or ws_member is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found."
+        )
+
+    if conv.project_id is not None:
+        project = db.scalar(
+            select(Project).where(
+                Project.id == conv.project_id,
+                Project.deleted_at.is_(None),
+            )
+        )
+        if project is None or _resolve_effective_role(db, conv.project_id, user_id) is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found."
+            )
+
     participant = db.scalar(
         select(ChatParticipant).where(
             ChatParticipant.conversation_id == conversation_id,
@@ -782,7 +840,27 @@ def send_chat_message(
                 detail="Replied message not found in this conversation.",
             )
 
-    # Validate Issue/Document references belong to this workspace and actor can read them
+    participant_ids = list(
+        db.scalars(
+            select(ChatParticipant.user_id).where(
+                ChatParticipant.conversation_id == conv.id
+            )
+        ).all()
+    )
+
+    def _citation_allowed_for_project(target_project_id: uuid.UUID) -> bool:
+        if conv.project_id is not None and target_project_id != conv.project_id:
+            return False
+        if _resolve_effective_role(db, target_project_id, actor.id) is None:
+            return False
+        if conv.project_id is None:
+            return all(
+                _resolve_effective_role(db, target_project_id, uid) is not None
+                for uid in participant_ids
+            )
+        return True
+
+    # Validate Issue/Document references belong to this workspace/project without leaking metadata
     resolved_refs: list[ChatMessageReference] = []
     for ref_in in data.references:
         if ref_in.ref_type == ChatReferenceType.ISSUE and ref_in.issue_id is not None:
@@ -794,12 +872,13 @@ def send_chat_message(
             if (
                 issue is None
                 or issue.project is None
+                or issue.project.deleted_at is not None
                 or issue.project.workspace_id != conv.workspace_id
-                or _resolve_effective_role(db, issue.project_id, actor.id) is None
+                or not _citation_allowed_for_project(issue.project_id)
             ):
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND,
-                    detail="Referenced issue not found in this workspace.",
+                    detail="Referenced issue not found in this project.",
                 )
             resolved_refs.append(
                 ChatMessageReference(
@@ -822,12 +901,13 @@ def send_chat_message(
             if (
                 doc is None
                 or doc.project is None
+                or doc.project.deleted_at is not None
                 or doc.project.workspace_id != conv.workspace_id
-                or _resolve_effective_role(db, doc.project_id, actor.id) is None
+                or not _citation_allowed_for_project(doc.project_id)
             ):
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND,
-                    detail="Referenced document not found in this workspace.",
+                    detail="Referenced document not found in this project.",
                 )
             resolved_refs.append(
                 ChatMessageReference(
@@ -868,14 +948,6 @@ def send_chat_message(
 
     conv.last_message_at = now
     participant.last_read_at = now
-
-    participant_ids = list(
-        db.scalars(
-            select(ChatParticipant.user_id).where(
-                ChatParticipant.conversation_id == conv.id
-            )
-        ).all()
-    )
 
     sender_name = _display_name(actor)
     preview = data.content or (

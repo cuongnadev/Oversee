@@ -71,7 +71,7 @@ class _ChatThreadViewState extends State<ChatThreadView> {
       allowMultiple: false,
       withData: true,
     );
-    if (result == null || result.files.isEmpty) return;
+    if (!mounted || result == null || result.files.isEmpty) return;
     final file = result.files.first;
     final bytes = file.bytes;
     if (bytes == null || bytes.isEmpty) return;
@@ -91,9 +91,8 @@ class _ChatThreadViewState extends State<ChatThreadView> {
         query: query,
       ),
     );
-    if (picked != null) {
-      widget.notifier.addPendingReference(picked);
-    }
+    if (!mounted || picked == null) return;
+    widget.notifier.addPendingReference(picked);
   }
 
   Future<void> _handleSend() async {

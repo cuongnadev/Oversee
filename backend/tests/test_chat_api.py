@@ -313,9 +313,11 @@ class TestChatAPI:
         member = chat_api_env["member"]
 
         # Invalid JWT closes with 4401
-        with pytest.raises(WebSocketDisconnect) as exc_info:
-            with api_client.websocket_connect("/api/v1/chat/ws?token=invalid.jwt.token"):
-                pass
+        with (
+            pytest.raises(WebSocketDisconnect) as exc_info,
+            api_client.websocket_connect("/api/v1/chat/ws?token=invalid.jwt.token"),
+        ):
+            pass
         assert exc_info.value.code == 4401
 
         convs = api_client.get(
@@ -351,3 +353,143 @@ class TestChatAPI:
             msg_event = websocket.receive_json()
             assert msg_event["event"] == "chat.message_created"
             assert msg_event["message"]["content"] == "Live ping!"
+
+    def test_security_hardening_attachment_urls_demotion_removed_dm_cross_project_and_inactive_ws(
+        self, api_client, db_session, chat_api_env, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        ws = chat_api_env["workspace"]
+        proj = chat_api_env["project"]
+        owner = chat_api_env["owner"]
+        member = chat_api_env["member"]
+
+        monkeypatch.setenv("CLOUDINARY_CLOUD_NAME", "demo-cloud")
+
+        convs = api_client.get(
+            f"/api/v1/chat/workspaces/{ws.id}/conversations",
+            headers=_auth(owner),
+        ).json()
+        proj_conv_id = next(c["id"] for c in convs if c["project_id"] == str(proj.id))
+
+        # 1) Untrusted / javascript: / non-Cloudinary attachment URL rejected -> 422
+        bad_att_resp = api_client.post(
+            f"/api/v1/chat/conversations/{proj_conv_id}/messages",
+            json={
+                "attachments": [
+                    {
+                        "file_name": "evil.png",
+                        "url": "javascript:alert(1)",
+                        "public_id": "oversee/chat/evil",
+                        "mime_type": "image/png",
+                        "file_size": 100,
+                    }
+                ]
+            },
+            headers=_auth(owner),
+        )
+        assert bad_att_resp.status_code == 422
+
+        foreign_host_resp = api_client.post(
+            f"/api/v1/chat/conversations/{proj_conv_id}/messages",
+            json={
+                "attachments": [
+                    {
+                        "file_name": "track.png",
+                        "url": "https://evil.example/track.png",
+                        "public_id": "oversee/chat/track",
+                        "mime_type": "image/png",
+                        "file_size": 100,
+                    }
+                ]
+            },
+            headers=_auth(owner),
+        )
+        assert foreign_host_resp.status_code == 422
+
+        # 2) Same-workspace cross-project Issue citation rejected -> 404
+        secret_proj = create_project(
+            db_session,
+            owner,
+            ws.id,
+            ProjectCreate(name="Private Proj", key="PRV"),
+        )
+        secret_issue = Issue(
+            project_id=secret_proj.id,
+            issue_number=1,
+            title="Confidential Payroll",
+            reporter_id=owner.id,
+        )
+        db_session.add(secret_issue)
+        db_session.commit()
+
+        cross_proj_cite = api_client.post(
+            f"/api/v1/chat/conversations/{proj_conv_id}/messages",
+            json={
+                "content": "Leaking other project",
+                "references": [
+                    {"ref_type": "issue", "issue_id": str(secret_issue.id)}
+                ],
+            },
+            headers=_auth(owner),
+        )
+        assert cross_proj_cite.status_code == 404
+
+        # 3) Promoting member -> ADMIN grants can_send; demoting ADMIN -> MEMBER revokes can_send
+        promote_resp = api_client.patch(
+            f"/api/v1/projects/{proj.id}/members/{member.id}",
+            json={"role": "admin"},
+            headers=_auth(owner),
+        )
+        assert promote_resp.status_code == 200
+        assert (
+            api_client.post(
+                f"/api/v1/chat/conversations/{proj_conv_id}/messages",
+                json={"content": "As admin"},
+                headers=_auth(member),
+            ).status_code
+            == 201
+        )
+        demote_resp = api_client.patch(
+            f"/api/v1/projects/{proj.id}/members/{member.id}",
+            json={"role": "member"},
+            headers=_auth(owner),
+        )
+        assert demote_resp.status_code == 200
+        assert (
+            api_client.post(
+                f"/api/v1/chat/conversations/{proj_conv_id}/messages",
+                json={"content": "Should be blocked after demotion"},
+                headers=_auth(member),
+            ).status_code
+            == 403
+        )
+
+        # 4) Removed workspace member loses access to existing 1-1 DM -> 404
+        dm = api_client.post(
+            f"/api/v1/chat/workspaces/{ws.id}/direct",
+            json={"target_user_id": str(owner.id)},
+            headers=_auth(member),
+        ).json()
+        rm_resp = api_client.delete(
+            f"/api/v1/workspaces/{ws.id}/members/{member.id}",
+            headers=_auth(owner),
+        )
+        assert rm_resp.status_code in (200, 204)
+        assert (
+            api_client.post(
+                f"/api/v1/chat/conversations/{dm['id']}/messages",
+                json={"content": "Post-removal DM"},
+                headers=_auth(member),
+            ).status_code
+            == 404
+        )
+
+        # 5) Inactive user rejected from WebSocket with 4401
+        member.is_active = False
+        db_session.commit()
+        inactive_token = create_access_token(subject=str(member.id))
+        with (
+            pytest.raises(WebSocketDisconnect) as exc_inactive,
+            api_client.websocket_connect(f"/api/v1/chat/ws?token={inactive_token}"),
+        ):
+            pass
+        assert exc_inactive.value.code == 4401

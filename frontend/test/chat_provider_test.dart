@@ -17,8 +17,9 @@ class _FakeChatSocketClient implements ChatSocketClient {
   Stream<Map<String, dynamic>> get events => _controller.stream;
 
   @override
-  Future<void> connect(String token) async {
-    connected = true;
+  Future<void> connect(Future<String?> Function() tokenProvider) async {
+    final token = await tokenProvider();
+    connected = token != null && token.isNotEmpty;
   }
 
   void emit(Map<String, dynamic> event) {
@@ -334,8 +335,8 @@ void main() {
             'full_name': 'Alice',
           },
           'content': 'Hello live!',
-          'attachments': const [],
-          'references': const [],
+          'attachments': const <dynamic>[],
+          'references': const <dynamic>[],
           'created_at': '2026-12-16T10:00:00Z',
         },
       });
@@ -356,8 +357,8 @@ void main() {
             'full_name': 'Bob',
           },
           'content': 'Hey Alice!',
-          'attachments': const [],
-          'references': const [],
+          'attachments': const <dynamic>[],
+          'references': const <dynamic>[],
           'created_at': '2026-12-16T10:05:00Z',
         },
       });
@@ -368,6 +369,78 @@ void main() {
       expect(notifier.state.displayMode, ChatDisplayMode.floating);
       notifier.toggleDisplayMode();
       expect(notifier.state.displayMode, ChatDisplayMode.sheet);
+    });
+
+    test('refreshes conversations when WS message arrives for an unknown new DM',
+        () async {
+      final repo = _FakeChatRepository()
+        ..conversations = [
+          const ChatConversationModel(
+            id: 'conv-group',
+            workspaceId: 'ws-1',
+            projectId: 'proj-1',
+            type: ChatConversationType.projectGroup,
+            name: 'Alpha (ALP)',
+            canSend: true,
+            canManagePermissions: false,
+            unreadCount: 0,
+            participantCount: 2,
+          ),
+        ];
+      final socket = _FakeChatSocketClient();
+      final notifier = ChatNotifier(
+        workspaceId: 'ws-1',
+        repository: repo,
+        socketClient: socket,
+        currentUserId: 'user-1',
+        readToken: () async => 'jwt-token',
+      );
+      addTearDown(notifier.dispose);
+
+      await notifier.initialize(preferredProjectId: 'proj-1');
+      expect(notifier.state.conversations, hasLength(1));
+
+      // Backend now includes a brand-new DM started by another user
+      repo.conversations = [
+        ...repo.conversations,
+        const ChatConversationModel(
+          id: 'conv-new-dm',
+          workspaceId: 'ws-1',
+          type: ChatConversationType.direct,
+          name: 'Charlie',
+          canSend: true,
+          canManagePermissions: false,
+          unreadCount: 1,
+          participantCount: 2,
+          lastMessagePreview: 'Brand new DM!',
+        ),
+      ];
+
+      socket.emit({
+        'event': 'chat.message_created',
+        'conversation_id': 'conv-new-dm',
+        'message': {
+          'id': 'msg-brand-new',
+          'conversation_id': 'conv-new-dm',
+          'sender_id': 'user-3',
+          'sender': {
+            'id': 'user-3',
+            'email': 'charlie@example.com',
+            'full_name': 'Charlie',
+          },
+          'content': 'Brand new DM!',
+          'attachments': const <dynamic>[],
+          'references': const <dynamic>[],
+          'created_at': '2026-12-16T11:00:00Z',
+        },
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(
+        notifier.state.conversations.any((c) => c.id == 'conv-new-dm'),
+        isTrue,
+      );
+      expect(notifier.state.totalUnreadCount, 1);
     });
   });
 }
