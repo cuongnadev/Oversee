@@ -1,7 +1,29 @@
 import uuid
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
-from app.models.enums import IssuePriority, IssueStatus
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from app.core.security import create_access_token, hash_password
+from app.db.session import get_db
+from app.main import app
+from app.models import (
+    Activity,
+    Issue,
+    IssueLink,
+    IssueLinkType,
+    IssuePriority,
+    IssueStatus,
+    Project,
+    ProjectMember,
+    RoleType,
+    Sprint,
+    SprintStatus,
+    User,
+    Workspace,
+    WorkspaceMember,
+)
 from app.services.auto_schedule import (
     AutoScheduleMode,
     SchedulableTask,
@@ -346,3 +368,347 @@ class TestComputeAutoSchedule:
         assert by_id[t_alice.id].new_end_date.date() == date(2026, 12, 21)
         assert by_id[t_bob.id].new_start_date.date() == date(2026, 12, 21)
         assert by_id[t_bob.id].new_end_date.date() == date(2026, 12, 21)
+
+
+def _auth(user: User) -> dict[str, str]:
+    return {"Authorization": f"Bearer {create_access_token(subject=str(user.id))}"}
+
+
+@pytest.fixture
+def api_client(db_session):
+    app.dependency_overrides[get_db] = lambda: db_session
+    with TestClient(app) as client:
+        yield client
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def schedule_env(db_session):
+    owner = User(
+        email="sched_owner@example.com",
+        hashed_password=hash_password("Password123!"),
+        full_name="Alice Owner",
+    )
+    dev = User(
+        email="sched_dev@example.com",
+        hashed_password=hash_password("Password123!"),
+        full_name="Bob Dev",
+    )
+    viewer = User(
+        email="sched_viewer@example.com",
+        hashed_password=hash_password("Password123!"),
+        full_name="Vicky Viewer",
+    )
+    outsider = User(
+        email="sched_outsider@example.com",
+        hashed_password=hash_password("Password123!"),
+        full_name="Oscar Outsider",
+    )
+    db_session.add_all([owner, dev, viewer, outsider])
+    db_session.flush()
+
+    ws = Workspace(name="Sched WS", slug="sched-ws", owner_id=owner.id)
+    db_session.add(ws)
+    db_session.flush()
+    db_session.add_all(
+        [
+            WorkspaceMember(workspace_id=ws.id, user_id=owner.id, role=RoleType.OWNER),
+            WorkspaceMember(workspace_id=ws.id, user_id=dev.id, role=RoleType.MEMBER),
+            WorkspaceMember(workspace_id=ws.id, user_id=viewer.id, role=RoleType.VIEWER),
+        ]
+    )
+
+    proj = Project(name="Sched Proj", key="SCH", workspace_id=ws.id)
+    other_proj = Project(name="Other Proj", key="OTH", workspace_id=ws.id)
+    db_session.add_all([proj, other_proj])
+    db_session.flush()
+    db_session.add_all(
+        [
+            ProjectMember(project_id=proj.id, user_id=owner.id, role=RoleType.OWNER),
+            ProjectMember(project_id=proj.id, user_id=dev.id, role=RoleType.MEMBER),
+            ProjectMember(project_id=proj.id, user_id=viewer.id, role=RoleType.VIEWER),
+            ProjectMember(project_id=other_proj.id, user_id=owner.id, role=RoleType.OWNER),
+        ]
+    )
+
+    # Future Monday sprint anchor (>= today)
+    today = datetime.now(UTC).date()
+    days_until_next_monday = (7 - today.weekday()) % 7
+    if days_until_next_monday == 0:
+        days_until_next_monday = 7
+    sprint_monday = today + timedelta(days=days_until_next_monday)
+
+    active_sprint = Sprint(
+        project_id=proj.id,
+        name="Active Sprint",
+        start_date=datetime(
+            sprint_monday.year, sprint_monday.month, sprint_monday.day, tzinfo=UTC
+        ),
+        end_date=datetime(
+            sprint_monday.year, sprint_monday.month, sprint_monday.day, tzinfo=UTC
+        )
+        + timedelta(days=14),
+        status=SprintStatus.ACTIVE,
+    )
+    db_session.add(active_sprint)
+    db_session.flush()
+
+    i1 = Issue(
+        project_id=proj.id,
+        issue_number=1,
+        title="Backend API",
+        priority=IssuePriority.LOW,
+        status=IssueStatus.TODO,
+        estimate=8.0,
+        reporter_id=owner.id,
+        assignee_id=owner.id,
+        sprint_id=active_sprint.id,
+    )
+    i2 = Issue(
+        project_id=proj.id,
+        issue_number=2,
+        title="Frontend Integration",
+        priority=IssuePriority.URGENT,
+        status=IssueStatus.TODO,
+        estimate=4.0,
+        reporter_id=owner.id,
+        assignee_id=dev.id,
+        sprint_id=active_sprint.id,
+    )
+    i3 = Issue(
+        project_id=proj.id,
+        issue_number=3,
+        title="QA Verification",
+        priority=IssuePriority.HIGH,
+        status=IssueStatus.TODO,
+        estimate=None,
+        reporter_id=owner.id,
+        assignee_id=dev.id,
+        sprint_id=active_sprint.id,
+    )
+    other_issue = Issue(
+        project_id=other_proj.id,
+        issue_number=1,
+        title="Foreign Task",
+        priority=IssuePriority.MEDIUM,
+        status=IssueStatus.TODO,
+        reporter_id=owner.id,
+    )
+    db_session.add_all([i1, i2, i3, other_issue])
+    db_session.flush()
+
+    # i1 BLOCKS i2, and i3 BLOCKED_BY i2 (tests both link_type directions)
+    db_session.add_all(
+        [
+            IssueLink(
+                issue_id=i1.id,
+                target_issue_id=i2.id,
+                link_type=IssueLinkType.BLOCKS,
+                created_by=owner.id,
+            ),
+            IssueLink(
+                issue_id=i3.id,
+                target_issue_id=i2.id,
+                link_type=IssueLinkType.BLOCKED_BY,
+                created_by=owner.id,
+            ),
+        ]
+    )
+    db_session.commit()
+
+    return {
+        "owner": owner,
+        "dev": dev,
+        "viewer": viewer,
+        "outsider": outsider,
+        "project": proj,
+        "other_project": other_proj,
+        "sprint_monday": sprint_monday,
+        "i1": i1,
+        "i2": i2,
+        "i3": i3,
+        "other_issue": other_issue,
+    }
+
+
+class TestAutoScheduleAPI:
+    def test_preview_endpoint_reads_links_and_uses_active_sprint_start(
+        self, api_client, schedule_env
+    ) -> None:
+        proj = schedule_env["project"]
+        owner = schedule_env["owner"]
+        sprint_monday = schedule_env["sprint_monday"]
+
+        resp = api_client.post(
+            f"/api/v1/projects/{proj.id}/auto-schedule/preview",
+            json={"mode": "unscheduled_only"},
+            headers=_auth(owner),
+        )
+        assert resp.status_code == 200, resp.text
+        body = resp.json()
+        assert body["anchor_date"] == sprint_monday.isoformat()
+        assert body["circular_dependencies"] == []
+
+        changes_by_key = {c["issue_key"]: c for c in body["changes"]}
+        assert set(changes_by_key.keys()) == {"SCH-1", "SCH-2", "SCH-3"}
+        # Chain: SCH-1 (Mon) -> SCH-2 (Tue) -> SCH-3 (Wed)
+        assert changes_by_key["SCH-1"]["new_start_date"].startswith(
+            sprint_monday.isoformat()
+        )
+        assert changes_by_key["SCH-2"]["new_start_date"].startswith(
+            (sprint_monday + timedelta(days=1)).isoformat()
+        )
+        assert changes_by_key["SCH-3"]["new_start_date"].startswith(
+            (sprint_monday + timedelta(days=2)).isoformat()
+        )
+        assert changes_by_key["SCH-3"]["estimated_hours"] == 4.0
+
+    def test_apply_endpoint_batch_updates_dates_and_logs_activity(
+        self, api_client, db_session, schedule_env
+    ) -> None:
+        proj = schedule_env["project"]
+        owner = schedule_env["owner"]
+
+        preview_resp = api_client.post(
+            f"/api/v1/projects/{proj.id}/auto-schedule/preview",
+            json={"mode": "unscheduled_only"},
+            headers=_auth(owner),
+        )
+        assert preview_resp.status_code == 200
+        changes = preview_resp.json()["changes"]
+
+        apply_payload = {
+            "items": [
+                {
+                    "issue_id": c["issue_id"],
+                    "start_date": c["new_start_date"],
+                    "end_date": c["new_end_date"],
+                }
+                for c in changes
+            ]
+        }
+        apply_resp = api_client.post(
+            f"/api/v1/projects/{proj.id}/auto-schedule/apply",
+            json=apply_payload,
+            headers=_auth(owner),
+        )
+        assert apply_resp.status_code == 200, apply_resp.text
+        apply_body = apply_resp.json()
+        assert apply_body["updated_count"] == 3
+        assert len(apply_body["updated_issue_ids"]) == 3
+
+        db_session.expire_all()
+        refreshed_i1 = db_session.get(Issue, schedule_env["i1"].id)
+        assert refreshed_i1.start_date is not None
+        assert refreshed_i1.end_date is not None
+
+        activities = list(
+            db_session.scalars(
+                select(Activity).where(Activity.issue_id == schedule_env["i1"].id)
+            ).all()
+        )
+        assert any(a.action == "schedule_updated" for a in activities)
+
+    def test_auto_schedule_rbac_outsider_404_and_viewer_apply_403(
+        self, api_client, schedule_env
+    ) -> None:
+        proj = schedule_env["project"]
+        outsider = schedule_env["outsider"]
+        viewer = schedule_env["viewer"]
+        i1 = schedule_env["i1"]
+
+        assert (
+            api_client.post(
+                f"/api/v1/projects/{proj.id}/auto-schedule/preview",
+                json={"mode": "unscheduled_only"},
+                headers=_auth(outsider),
+            ).status_code
+            == 404
+        )
+        assert (
+            api_client.post(
+                f"/api/v1/projects/{proj.id}/auto-schedule/apply",
+                json={
+                    "items": [
+                        {
+                            "issue_id": str(i1.id),
+                            "start_date": "2026-12-21T00:00:00Z",
+                            "end_date": "2026-12-21T00:00:00Z",
+                        }
+                    ]
+                },
+                headers=_auth(outsider),
+            ).status_code
+            == 404
+        )
+        assert (
+            api_client.post(
+                f"/api/v1/projects/{proj.id}/auto-schedule/preview",
+                json={"mode": "unscheduled_only"},
+                headers=_auth(viewer),
+            ).status_code
+            == 200
+        )
+        assert (
+            api_client.post(
+                f"/api/v1/projects/{proj.id}/auto-schedule/apply",
+                json={
+                    "items": [
+                        {
+                            "issue_id": str(i1.id),
+                            "start_date": "2026-12-21T00:00:00Z",
+                            "end_date": "2026-12-21T00:00:00Z",
+                        }
+                    ]
+                },
+                headers=_auth(viewer),
+            ).status_code
+            == 403
+        )
+
+    def test_apply_rejects_cross_project_issue_and_invalid_date_range(
+        self, api_client, db_session, schedule_env
+    ) -> None:
+        proj = schedule_env["project"]
+        owner = schedule_env["owner"]
+        i1 = schedule_env["i1"]
+        foreign = schedule_env["other_issue"]
+
+        # Mixing valid issue + foreign issue must reject atomically with 404 and zero writes
+        resp = api_client.post(
+            f"/api/v1/projects/{proj.id}/auto-schedule/apply",
+            json={
+                "items": [
+                    {
+                        "issue_id": str(i1.id),
+                        "start_date": "2026-12-21T00:00:00Z",
+                        "end_date": "2026-12-21T00:00:00Z",
+                    },
+                    {
+                        "issue_id": str(foreign.id),
+                        "start_date": "2026-12-21T00:00:00Z",
+                        "end_date": "2026-12-21T00:00:00Z",
+                    },
+                ]
+            },
+            headers=_auth(owner),
+        )
+        assert resp.status_code == 404
+        db_session.expire_all()
+        assert db_session.get(Issue, i1.id).start_date is None
+
+        # Invalid date range (end < start) returns 422
+        bad_dates = api_client.post(
+            f"/api/v1/projects/{proj.id}/auto-schedule/apply",
+            json={
+                "items": [
+                    {
+                        "issue_id": str(i1.id),
+                        "start_date": "2026-12-23T00:00:00Z",
+                        "end_date": "2026-12-21T00:00:00Z",
+                    }
+                ]
+            },
+            headers=_auth(owner),
+        )
+        assert bad_dates.status_code == 422

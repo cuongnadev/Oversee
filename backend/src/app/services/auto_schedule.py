@@ -4,8 +4,33 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
-from app.models.enums import IssuePriority, IssueStatus
-from app.schemas.auto_schedule import AutoScheduleMode
+from fastapi import HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
+
+from app.core.permissions import role_has_permission
+from app.models.enums import (
+    IssueLinkType,
+    IssuePriority,
+    IssueStatus,
+    Permission,
+    SprintStatus,
+)
+from app.models.issue import Issue
+from app.models.issue_extras import IssueLink
+from app.models.project import Project
+from app.models.sprint import Sprint
+from app.models.user import User
+from app.schemas.auto_schedule import (
+    AutoScheduleApplyRequest,
+    AutoScheduleApplyResponse,
+    AutoScheduleChangeItem,
+    AutoScheduleMode,
+    AutoSchedulePreviewRequest,
+    AutoSchedulePreviewResponse,
+    CircularDependencyItem,
+)
+from app.services.issue import _resolve_effective_role, log_activity
 
 DEFAULT_ESTIMATED_HOURS = 4.0
 DEFAULT_DAILY_CAPACITY_HOURS = 8.0
@@ -399,4 +424,225 @@ def compute_auto_schedule(
         changes=tuple(changes),
         skipped_count=skipped_count,
         circular_dependencies=tuple(cycle_warnings),
+    )
+
+
+def _require_project_permission(
+    db: Session,
+    project_id: uuid.UUID,
+    actor: User,
+    permission: Permission,
+) -> Project:
+    """Verify project existence and RBAC (404 for non-members, 403 for insufficient role)."""
+    project = db.scalar(
+        select(Project).where(Project.id == project_id, Project.deleted_at.is_(None))
+    )
+    if project is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Project not found.",
+        )
+    role = _resolve_effective_role(db, project_id, actor.id)
+    if role is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Project not found.",
+        )
+    if not role_has_permission(role, permission):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Insufficient permissions for auto-schedule operation.",
+        )
+    return project
+
+
+def _resolve_default_anchor_date(
+    db: Session,
+    project_id: uuid.UUID,
+    requested_start_date: date | None,
+) -> date:
+    """Use requested start_date, else active sprint start_date if >= today, else today (UTC)."""
+    if requested_start_date is not None:
+        return requested_start_date
+    today = datetime.now(UTC).date()
+    active_sprint = db.scalar(
+        select(Sprint)
+        .where(
+            Sprint.project_id == project_id,
+            Sprint.status == SprintStatus.ACTIVE,
+            Sprint.deleted_at.is_(None),
+        )
+        .order_by(Sprint.start_date.asc(), Sprint.created_at.asc())
+    )
+    if active_sprint is not None and active_sprint.start_date is not None:
+        sprint_start = active_sprint.start_date.date()
+        if sprint_start >= today:
+            return sprint_start
+    return today
+
+
+def preview_project_auto_schedule(
+    db: Session,
+    project_id: uuid.UUID,
+    actor: User,
+    request: AutoSchedulePreviewRequest,
+) -> AutoSchedulePreviewResponse:
+    """Compute a dry-run schedule preview for a project without mutating DB rows."""
+    project = _require_project_permission(db, project_id, actor, Permission.ISSUE_READ)
+
+    issues = list(
+        db.scalars(
+            select(Issue)
+            .options(selectinload(Issue.assignee))
+            .where(Issue.project_id == project_id, Issue.deleted_at.is_(None))
+            .order_by(Issue.backlog_rank.asc(), Issue.issue_number.asc())
+        ).all()
+    )
+    issue_ids = [issue.id for issue in issues]
+
+    dependencies: list[tuple[uuid.UUID, uuid.UUID]] = []
+    if issue_ids:
+        links = list(
+            db.scalars(
+                select(IssueLink).where(
+                    IssueLink.issue_id.in_(issue_ids),
+                    IssueLink.target_issue_id.in_(issue_ids),
+                    IssueLink.link_type.in_(
+                        [IssueLinkType.BLOCKS, IssueLinkType.BLOCKED_BY]
+                    ),
+                )
+            ).all()
+        )
+        for link in links:
+            if link.target_issue_id is None:
+                continue
+            if link.link_type == IssueLinkType.BLOCKS:
+                dependencies.append((link.issue_id, link.target_issue_id))
+            elif link.link_type == IssueLinkType.BLOCKED_BY:
+                dependencies.append((link.target_issue_id, link.issue_id))
+
+    schedulable = [
+        SchedulableTask(
+            id=issue.id,
+            issue_number=issue.issue_number,
+            title=issue.title,
+            priority=issue.priority,
+            status=issue.status,
+            estimate=issue.estimate,
+            assignee_id=issue.assignee_id,
+            assignee_name=(
+                issue.assignee.full_name or issue.assignee.email
+                if issue.assignee is not None
+                else None
+            ),
+            start_date=issue.start_date,
+            end_date=issue.end_date,
+            backlog_rank=issue.backlog_rank,
+        )
+        for issue in issues
+    ]
+
+    anchor = _resolve_default_anchor_date(db, project_id, request.start_date)
+    result = compute_auto_schedule(
+        tasks=schedulable,
+        dependencies=dependencies,
+        mode=request.mode,
+        anchor_date=anchor,
+        project_key=project.key,
+    )
+
+    return AutoSchedulePreviewResponse(
+        mode=result.mode,
+        anchor_date=result.anchor_date,
+        changes=[
+            AutoScheduleChangeItem(
+                issue_id=c.issue_id,
+                issue_key=c.issue_key,
+                title=c.title,
+                priority=c.priority,
+                estimated_hours=c.estimated_hours,
+                assignee_id=c.assignee_id,
+                assignee_name=c.assignee_name,
+                old_start_date=c.old_start_date,
+                old_end_date=c.old_end_date,
+                new_start_date=c.new_start_date,
+                new_end_date=c.new_end_date,
+            )
+            for c in result.changes
+        ],
+        skipped_count=result.skipped_count,
+        circular_dependencies=[
+            CircularDependencyItem(
+                issue_ids=list(w.issue_ids),
+                issue_keys=list(w.issue_keys),
+                message=w.message,
+            )
+            for w in result.circular_dependencies
+        ],
+    )
+
+
+def apply_project_auto_schedule(
+    db: Session,
+    project_id: uuid.UUID,
+    actor: User,
+    request: AutoScheduleApplyRequest,
+) -> AutoScheduleApplyResponse:
+    """Atomically batch-update start_date and end_date for project-scoped issues."""
+    _require_project_permission(db, project_id, actor, Permission.ISSUE_UPDATE)
+
+    seen_ids: set[uuid.UUID] = set()
+    for item in request.items:
+        if item.issue_id in seen_ids:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"Duplicate issue_id '{item.issue_id}' in batch schedule request.",
+            )
+        seen_ids.add(item.issue_id)
+
+    requested_ids = list(seen_ids)
+    issues = list(
+        db.scalars(
+            select(Issue).where(
+                Issue.project_id == project_id,
+                Issue.id.in_(requested_ids),
+                Issue.deleted_at.is_(None),
+            )
+        ).all()
+    )
+    issues_by_id = {issue.id: issue for issue in issues}
+    missing_ids = [str(iid) for iid in requested_ids if iid not in issues_by_id]
+    if missing_ids:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="One or more issues were not found in this project.",
+        )
+
+    updated_ids: list[uuid.UUID] = []
+    for item in request.items:
+        issue = issues_by_id[item.issue_id]
+        old_range = (
+            f"{issue.start_date.date().isoformat() if issue.start_date else 'none'}"
+            f" -> {issue.end_date.date().isoformat() if issue.end_date else 'none'}"
+        )
+        new_range = (
+            f"{item.start_date.date().isoformat()}"
+            f" -> {item.end_date.date().isoformat()}"
+        )
+        issue.start_date = item.start_date
+        issue.end_date = item.end_date
+        updated_ids.append(issue.id)
+        log_activity(
+            issue_id=issue.id,
+            actor_id=actor.id,
+            action="schedule_updated",
+            old_value=old_range,
+            new_value=new_range,
+            db=db,
+        )
+
+    db.commit()
+    return AutoScheduleApplyResponse(
+        updated_count=len(updated_ids),
+        updated_issue_ids=updated_ids,
     )
