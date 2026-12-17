@@ -5,7 +5,7 @@ class ApiConstants {
   /// Base URL configured via compile-time environment variable, defaults to VPS FastAPI server.
   static const String baseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://157.230.246.22/route/api/v1',
+    defaultValue: 'http://20.2.89.5/oversee/api/v1',
   );
 
   // Timeouts
