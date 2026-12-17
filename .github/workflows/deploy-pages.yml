@@ -37,7 +37,7 @@ jobs:
 
       - name: Build Web Application
         run: |
-          flutter build web --base-href /Oversee/ --release --dart-define=API_BASE_URL=http://157.230.246.22/route/api/v1
+          flutter build web --base-href /Oversee/ --release --dart-define=API_BASE_URL=http://20.2.89.5/oversee/api/v1
           cp build/web/index.html build/web/404.html
 
       - name: Setup GitHub Pages
